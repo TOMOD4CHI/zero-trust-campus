@@ -1,0 +1,21 @@
+# Source of truth for who reaches what. OPA policies and tests follow this file.
+# device: registered = known certificate, not revoked or flagged
+#         compliant  = registered + healthy + fresh report + owned by this user
+posture_max_age_seconds: 300
+
+resources:
+  lms:      {client: campus-std,  roles: [STUDENT, FACULTY], level: 1, device: registered}
+  teaching: {client: campus-std,  roles: [FACULTY],          level: 1, device: registered}
+  records:
+    client: campus-high
+    rules:
+      - {roles: [ADMIN_STAFF], level: 2, device: compliant}
+      - {roles: [STUDENT], level: 2, device: registered, methods: [GET], own_record_only: true}
+  finance:  {client: campus-high, roles: [ADMIN_STAFF], level: 2, device: compliant, zones: [ADMIN], hours: ["07:00", "20:00"]}
+  netmgmt:  {client: campus-high, roles: [IT_ADMIN],    level: 2, device: compliant, zones: [ITADMIN]}
+
+# Not behind Envoy
+portal: {access: public}
+device_cli:
+  zones: [ITADMIN]
+  accounts: {itadm01: NETADMIN, noc01: NOC}   # NOC: show commands only

@@ -1,0 +1,15 @@
+# Replace BAHA_GITHUB and FROZEDY_GITHUB with their real GitHub usernames.
+/contracts/      @TOMOD4CHI @BAHA_GITHUB @FROZEDY_GITHUB
+/docs/           @TOMOD4CHI
+/policies/       @TOMOD4CHI
+/posture/        @TOMOD4CHI
+/pki/            @TOMOD4CHI
+/tests/          @TOMOD4CHI
+/sites/site-c/   @TOMOD4CHI
+/zt-core/        @BAHA_GITHUB
+/zt-core/tacacs/ @TOMOD4CHI
+/apps/           @BAHA_GITHUB
+/monitoring/     @BAHA_GITHUB
+/sites/site-a/   @BAHA_GITHUB
+/sites/site-b/   @FROZEDY_GITHUB
+/underlay/       @FROZEDY_GITHUB

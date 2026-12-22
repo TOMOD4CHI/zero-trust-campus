@@ -1,0 +1,21 @@
+# secrets
+.env
+*.key
+*.pem
+*.p12
+*.psk
+wg*.conf
+secrets/
+pki/out/
+# licensed or heavy images
+*.bin
+*.qcow2
+*.iso
+iourc
+# captures: only small ones kept as evidence
+*.pcap
+!tests/evidence/**/*.pcap
+# python / local
+__pycache__/
+.venv/
+.pytest_cache/

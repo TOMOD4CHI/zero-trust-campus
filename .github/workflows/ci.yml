@@ -1,0 +1,23 @@
+name: checks
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Contracts agree
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 scripts/check_contracts.py
+      - name: No secrets in history
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --redact
+      - name: Policy tests
+        if: hashFiles('policies/opa/**/*.rego') != ''
+        run: docker run --rm -v "$PWD/policies/opa:/p" openpolicyagent/opa:latest test /p -v
