@@ -1,0 +1,26 @@
+gantt
+  title 22 to 31 December
+  dateFormat YYYY-MM-DD
+  axisFormat %d
+  todayMarker off
+  section Shino
+  Certificates            :s2, 2026-12-22, 2d
+  Policies and tests      :s1, 2026-12-22, 3d
+  TACACS+ server          :s5, 2026-12-24, 2d
+  Posture service         :s3, 2026-12-24, 3d
+  Site C, laptop          :s6, 2026-12-27, 1d
+  section Baha
+  Keycloak                :b1, 2026-12-22, 2d
+  Envoy, OPA, apps        :b2, 2026-12-23, 2d
+  Site A in EVE           :b4, 2026-12-25, 2d
+  MFA, certs, logs        :b5, 2026-12-26, 2d
+  section Frozedy
+  WireGuard               :crit, f1, 2026-12-22, 2d
+  VyOS template           :f2, 2026-12-23, 2d
+  IPsec, Site B, DMZ      :crit, f3, 2026-12-25, 2d
+  TACACS+, final rules    :f5, 2026-12-27, 1d
+  section Everyone
+  Run scenarios, freeze   :crit, t1, 2026-12-28, 1d
+  Measurements            :t2, 2026-12-29, 1d
+  Report                  :r1, 2026-12-28, 3d
+  Submit by midday        :milestone, 2026-12-31, 0d

@@ -1,0 +1,21 @@
+sequenceDiagram
+  autonumber
+  participant A as IT admin, VLAN 15
+  participant F as VyOS firewall
+  participant R as Router or switch
+  participant T as TACACS+
+  participant L as Log server
+  A->>F: SSH
+  Note over F: Any other VLAN is dropped and logged
+  F->>R: Allowed
+  R->>T: Login valid?
+  T-->>R: Yes, role NETADMIN or NOC
+  A->>R: configure
+  R->>T: Command allowed?
+  alt NETADMIN
+    T-->>R: Yes
+  else NOC, show commands only
+    T-->>R: No
+  end
+  Note over R,T: Per-command check on the Cisco switches.<br/>On VyOS, depends on the build
+  T->>L: Who, which device, which command

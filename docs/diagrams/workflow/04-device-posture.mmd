@@ -1,0 +1,16 @@
+sequenceDiagram
+  autonumber
+  participant C as Lab CA
+  participant D as Device agent
+  participant P as Posture collector
+  participant O as OPA
+  C->>D: Device certificate, once
+  Note over P: Admin registers device and owner
+  loop Every 60 seconds
+    D->>P: Health report over mutual TLS
+    P->>P: Device ID from the certificate, not the report
+    P->>O: Update record and last_seen
+  end
+  Note over D,O: Firewall turned off: next report makes the device non-compliant
+  Note over D,O: Agent stopped: after 5 minutes OPA treats the record as stale
+  Note over P,O: Device revoked: denied on the next request

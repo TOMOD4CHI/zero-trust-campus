@@ -1,0 +1,15 @@
+flowchart TB
+  WAN(["Cloud1: WAN 172.16.1.0/24"]) --- FW["VyOS-A<br/>eth0 172.16.1.2<br/>gateway .1 on each VLAN"]
+  FW ---|trunk| SW["L2 switch<br/>management VLAN 10"]
+  SW ---|"VLAN 60: 10.1.60.0/24"| ZT
+  SW ---|"VLAN 70: 10.1.70.0/24"| APP["apps node 10.1.70.10<br/>LMS, teaching, records,<br/>finance, network management"]
+  SW ---|"VLAN 90: 10.1.90.0/24"| MON["log server 10.1.90.10<br/>rsyslog"]
+  subgraph ZT["zt-core node"]
+    direction TB
+    E["Envoy<br/>10.1.60.10:443"]
+    P["Posture collector<br/>10.1.60.20:8443"]
+    T["TACACS+<br/>10.1.60.30:49"]
+    N["DNS<br/>10.1.60.53"]
+    K["Keycloak + PostgreSQL<br/>reached through Envoy"]
+    O["OPA<br/>internal only"]
+  end

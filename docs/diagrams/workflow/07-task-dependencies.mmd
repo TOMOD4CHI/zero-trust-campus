@@ -1,0 +1,21 @@
+flowchart TB
+  S0["S0 repo, contracts"] --> S1["S1 policies"]
+  S0 --> B1["B1 Keycloak"] --> B2["B2 Envoy + OPA"]
+  S0 --> F2["F2 VyOS template"]
+  F1["F1 WireGuard"] ==> F3["F3 IPsec"]
+  F2 --> F3
+  B2 & F2 --> B4["B4 Site A in EVE"]
+  F2 --> F4["F4 Site B"]
+  S2["S2 certificates"] --> S3["S3 posture collector"] --> S4["S4 posture agent"]
+  B2 & S2 --> B5["B5 MFA + device certs"]
+  B3["B3 apps"] & B4 & F4 --> G2{{"26 Dec: first end-to-end request"}}
+  F3 ==> G2
+  S5["S5 TACACS+ server"] --> AFTER
+  G2 --> AFTER["Then, by 27 Dec<br/>B6 log server (needs B4)<br/>F5 TACACS+ on devices (needs S5, F3)<br/>F6 final rules (needs B4, F3)<br/>S6 Site C (needs F2, F3, B4)"]
+  G2 ==> S7["S7 scenarios"] ==> G3{{"28 Dec: freeze"}} --> S8["S8 measurements"]
+  classDef baha fill:#dcefea,stroke:#1b7268,color:#0f1b2d
+  classDef frozedy fill:#fff0d6,stroke:#a86a12,color:#3b2606
+  classDef mix fill:#f7f9f8,stroke:#46586b,color:#0f1b2d
+  class B1,B2,B3,B4,B5 baha
+  class F1,F2,F3,F4 frozedy
+  class AFTER mix

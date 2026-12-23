@@ -1,0 +1,26 @@
+sequenceDiagram
+  autonumber
+  participant U as Laptop
+  participant E as Envoy
+  participant K as Keycloak
+  participant O as OPA
+  participant A as Finance app
+  U->>E: HTTPS + device certificate
+  E->>E: Certificate signed by our CA?
+  E-->>U: No session, go to Keycloak
+  U->>K: Password + OTP
+  K-->>U: Login code
+  U->>E: Login code
+  E->>K: Exchange code
+  K-->>E: Signed token
+  loop Every request
+    E->>E: Token valid and not expired?
+    E->>O: User, role, level, device, IP, resource
+    O-->>E: Allow or deny, with reason
+    alt Allowed
+      E->>A: Forward
+      A-->>U: 200
+    else Denied, or OPA not answering
+      E-->>U: 403
+    end
+  end

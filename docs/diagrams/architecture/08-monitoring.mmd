@@ -1,0 +1,9 @@
+flowchart LR
+  K["Keycloak<br/>logins, MFA"] --> R
+  E["Envoy<br/>requests"] --> R
+  O["OPA<br/>decisions + reasons"] --> R
+  V["VyOS A, B, C<br/>drops, IPsec state"] --> R
+  T["TACACS+<br/>admin commands"] --> R
+  R["Log server 10.1.90.10<br/>rsyslog, one file per source per day"] --> Q["Evidence per scenario<br/>tests/evidence/"]
+  R -. optional .-> G["Loki + Grafana<br/>dashboards, alerts"]
+  S["Suricata"] -. optional .-> R

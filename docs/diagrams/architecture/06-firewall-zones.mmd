@@ -1,0 +1,12 @@
+flowchart LR
+  U["Students, faculty,<br/>staff, IT admins"] -->|"tcp 443"| E["Envoy<br/>10.1.60.10"]
+  E -->|"app ports"| A["Apps<br/>VLAN 70"]
+  U -->|"tcp 8443"| P["Posture collector<br/>10.1.60.20"]
+  U -. "straight to the apps" .-> X1(["Dropped + logged"])
+  G["Guests<br/>VLAN 50"] -->|"tcp 443"| D["DMZ portal<br/>10.2.80.10"]
+  G -. "anything internal" .-> X2(["Dropped + logged"])
+  I["IT admins only<br/>VLAN 15"] -->|"tcp 22"| M["Network devices<br/>VLAN 10"]
+  M -->|"tcp 49"| T["TACACS+<br/>10.1.60.30"]
+  Z["Every zone"] -->|"DNS, NTP, syslog"| S["DNS 10.1.60.53<br/>logs 10.1.90.10"]
+  classDef block fill:#fde7e0,stroke:#b5472a,color:#3b1408
+  class X1,X2 block

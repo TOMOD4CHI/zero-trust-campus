@@ -1,0 +1,8 @@
+flowchart LR
+  T["Pick a task<br/>from the plan"] --> B["Branch<br/>feature/area-topic"] --> C["Commit and<br/>push daily"] --> P["PR to develop"]
+  P --> K{"Checks pass and<br/>teammate approves?<br/>Both, if contracts/ changed"}
+  K -->|No| C
+  K -->|Yes| D["develop"]
+  D --> G{"Gate reached?"}
+  G -->|No| T
+  G -->|Yes| M["main + tag"]

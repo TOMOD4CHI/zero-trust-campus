@@ -1,0 +1,16 @@
+flowchart TB
+  WG(["Simulated Internet: WireGuard between the 3 PCs<br/>IPsec tunnels between all three firewalls run inside it"])
+  subgraph SB[" "]
+    FB["SITE B, main campus<br/>Frozedy, 16 GB<br/>VyOS-B: firewall, router, IPsec"] --- UB["Students, faculty, staff,<br/>guests, IT admins"]
+    FB --- DM["DMZ<br/>public portal"]
+  end
+  subgraph SA[" "]
+    FA["SITE A, datacenter<br/>Baha, 24 GB<br/>VyOS-A: firewall, router, IPsec"] --- ZT["Zero Trust core<br/>Keycloak, Envoy, OPA,<br/>posture, TACACS+"]
+    FA --- AP["Protected<br/>apps"]
+    FA --- MO["Log<br/>server"]
+  end
+  subgraph SC[" "]
+    FC["SITE C, annex<br/>Shino, 8 GB<br/>VyOS-C: firewall, router, IPsec"] --- UC["Students, faculty,<br/>staff, guests"]
+    FC --- LA["Real<br/>laptop"]
+  end
+  WG === FB & FA & FC

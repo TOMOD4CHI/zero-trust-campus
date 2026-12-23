@@ -1,0 +1,10 @@
+flowchart TB
+  WAN(["Cloud1: WAN 172.16.2.0/24"]) --- FW["VyOS-B<br/>eth0 172.16.2.2<br/>gateway .1 on each VLAN"]
+  FW ---|trunk| SW["L2 switch<br/>management VLAN 10"]
+  SW --- V15["VLAN 15, IT admins<br/>10.2.15.0/24"]
+  SW --- V20["VLAN 20, students<br/>10.2.20.0/24"]
+  SW --- V30["VLAN 30, faculty<br/>10.2.30.0/24"]
+  SW --- V40["VLAN 40, admin staff<br/>10.2.40.0/24"]
+  SW --- V50["VLAN 50, guests<br/>10.2.50.0/24"]
+  SW --- V80["VLAN 80, DMZ<br/>portal 10.2.80.10"]
+  FW -. "mirror, optional" .- IDS["Suricata"]

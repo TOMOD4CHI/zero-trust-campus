@@ -1,0 +1,9 @@
+flowchart LR
+  subgraph PB["Frozedy's PC"]
+    B1["Site B networks<br/>10.2.0.0/16"] --> B2["VyOS-B<br/>WAN 172.16.2.2"] --> B3["PC bridge 172.16.2.1<br/>wg0 10.200.0.2"]
+  end
+  subgraph PA["Baha's PC"]
+    A3["PC bridge 172.16.1.1<br/>wg0 10.200.0.1"] --> A2["VyOS-A<br/>WAN 172.16.1.2"] --> A1["Site A networks<br/>10.1.0.0/16"]
+  end
+  B3 == "WireGuard over the real Internet<br/>carries only 172.16.x.x" ==> A3
+  B2 -. "IPsec link 10.255.0.0/30<br/>carries campus traffic 10.x.x.x" .-> A2

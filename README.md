@@ -5,6 +5,7 @@ A simulated faculty network (EVE-NG Community, 3 sites on 3 PCs) where every req
 | Read this | For |
 |---|---|
 | [docs/architecture.md](docs/architecture.md) | The design, with every concept explained |
+| [docs/diagrams/](docs/diagrams/) | Every architecture and workflow diagram |
 | [docs/plan.md](docs/plan.md) | Who does what, by when, and what we cut if we slip |
 | [contracts/](contracts/) | Addresses, access rules and data formats we all build against |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Branches, reviews, secrets |
