@@ -1,0 +1,92 @@
+# VyOS-A, stage 2: IPsec tunnels to the other two sites. Written for VyOS Stream 2026.11.
+# Load stage 1 first. Replace every PSK_... below, then paste after typing "configure".
+# Then: compare, commit, save. Never commit the file with real keys in it.
+# Addresses come from contracts/addressing-plan.yml.
+
+# Proposals: IKEv2, AES-256-GCM, DH group 19, PFS
+set vpn ipsec options disable-route-autoinstall
+set vpn ipsec ike-group IKE key-exchange 'ikev2'
+set vpn ipsec ike-group IKE proposal 1 dh-group '19'
+set vpn ipsec ike-group IKE proposal 1 encryption 'aes256gcm128'
+set vpn ipsec ike-group IKE proposal 1 hash 'sha256'
+set vpn ipsec ike-group IKE dead-peer-detection action 'restart'
+set vpn ipsec ike-group IKE dead-peer-detection interval '15'
+set vpn ipsec esp-group ESP pfs 'dh-group19'
+set vpn ipsec esp-group ESP proposal 1 encryption 'aes256gcm128'
+set vpn ipsec esp-group ESP proposal 1 hash 'sha256'
+
+# Tunnel to site B
+set interfaces vti vti1 description 'SITE-B'
+set interfaces vti vti1 address '10.255.0.1/30'
+set interfaces vti vti1 mtu '1350'
+set interfaces vti vti1 ip adjust-mss '1300'
+set vpn ipsec authentication psk A-B id '172.16.1.2'
+set vpn ipsec authentication psk A-B id '172.16.2.2'
+set vpn ipsec authentication psk A-B secret 'PSK_A_B'
+set vpn ipsec site-to-site peer SITE-B authentication mode 'pre-shared-secret'
+set vpn ipsec site-to-site peer SITE-B authentication local-id '172.16.1.2'
+set vpn ipsec site-to-site peer SITE-B authentication remote-id '172.16.2.2'
+set vpn ipsec site-to-site peer SITE-B connection-type 'initiate'
+set vpn ipsec site-to-site peer SITE-B ike-group 'IKE'
+set vpn ipsec site-to-site peer SITE-B local-address '172.16.1.2'
+set vpn ipsec site-to-site peer SITE-B remote-address '172.16.2.2'
+set vpn ipsec site-to-site peer SITE-B vti bind 'vti1'
+set vpn ipsec site-to-site peer SITE-B vti esp-group 'ESP'
+set protocols static route 10.2.0.0/16 interface vti1
+
+# Tunnel to site C
+set interfaces vti vti2 description 'SITE-C'
+set interfaces vti vti2 address '10.255.0.5/30'
+set interfaces vti vti2 mtu '1350'
+set interfaces vti vti2 ip adjust-mss '1300'
+set vpn ipsec authentication psk A-C id '172.16.1.2'
+set vpn ipsec authentication psk A-C id '172.16.3.2'
+set vpn ipsec authentication psk A-C secret 'PSK_A_C'
+set vpn ipsec site-to-site peer SITE-C authentication mode 'pre-shared-secret'
+set vpn ipsec site-to-site peer SITE-C authentication local-id '172.16.1.2'
+set vpn ipsec site-to-site peer SITE-C authentication remote-id '172.16.3.2'
+set vpn ipsec site-to-site peer SITE-C connection-type 'initiate'
+set vpn ipsec site-to-site peer SITE-C ike-group 'IKE'
+set vpn ipsec site-to-site peer SITE-C local-address '172.16.1.2'
+set vpn ipsec site-to-site peer SITE-C remote-address '172.16.3.2'
+set vpn ipsec site-to-site peer SITE-C vti bind 'vti2'
+set vpn ipsec site-to-site peer SITE-C vti esp-group 'ESP'
+set protocols static route 10.3.0.0/16 interface vti2
+
+# Outside: only ping, and IPsec with the two peers
+set firewall group address-group IPSEC-PEERS address '172.16.2.2'
+set firewall group address-group IPSEC-PEERS address '172.16.3.2'
+set firewall ipv4 name WAN-IN default-action 'drop'
+set firewall ipv4 name WAN-IN default-log
+set firewall ipv4 name WAN-IN rule 10 action 'accept'
+set firewall ipv4 name WAN-IN rule 10 protocol 'icmp'
+set firewall ipv4 name WAN-IN rule 10 icmp type-name 'echo-request'
+set firewall ipv4 name WAN-IN rule 20 action 'accept'
+set firewall ipv4 name WAN-IN rule 20 protocol 'udp'
+set firewall ipv4 name WAN-IN rule 20 destination port '500,4500'
+set firewall ipv4 name WAN-IN rule 20 source group address-group 'IPSEC-PEERS'
+set firewall ipv4 name WAN-IN rule 30 action 'accept'
+set firewall ipv4 name WAN-IN rule 30 protocol 'esp'
+set firewall ipv4 name WAN-IN rule 30 source group address-group 'IPSEC-PEERS'
+set firewall ipv4 name WAN-OUT default-action 'drop'
+set firewall ipv4 name WAN-OUT default-log
+set firewall ipv4 name WAN-OUT rule 10 action 'accept'
+set firewall ipv4 name WAN-OUT rule 10 protocol 'icmp'
+set firewall ipv4 name WAN-OUT rule 10 icmp type-name 'echo-request'
+set firewall ipv4 name WAN-OUT rule 20 action 'accept'
+set firewall ipv4 name WAN-OUT rule 20 protocol 'udp'
+set firewall ipv4 name WAN-OUT rule 20 destination port '500,4500'
+set firewall ipv4 name WAN-OUT rule 20 destination group address-group 'IPSEC-PEERS'
+set firewall ipv4 name WAN-OUT rule 30 action 'accept'
+set firewall ipv4 name WAN-OUT rule 30 protocol 'esp'
+set firewall ipv4 name WAN-OUT rule 30 destination group address-group 'IPSEC-PEERS'
+set firewall zone LOCAL from WAN firewall name 'WAN-IN'
+set firewall zone WAN from LOCAL firewall name 'WAN-OUT'
+
+# Inside the tunnels: only ping between the routers for now, user traffic comes with F6
+set firewall zone VPN member interface 'vti1'
+set firewall zone VPN member interface 'vti2'
+set firewall zone VPN default-action 'drop'
+set firewall zone VPN default-log
+set firewall zone LOCAL from VPN firewall name 'PING-ONLY'
+set firewall zone VPN from LOCAL firewall name 'PING-ONLY'
