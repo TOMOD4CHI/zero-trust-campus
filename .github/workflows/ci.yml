@@ -20,7 +20,7 @@ jobs:
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --redact
       - name: Policy tests
         if: hashFiles('policies/opa/**/*.rego') != ''
-        run: docker run --rm -v "$PWD/policies/opa:/p" openpolicyagent/opa:latest test /p -v
+        run: docker run --rm -v "$PWD/policies/opa:/p:ro" -v "$PWD/contracts:/c:ro" openpolicyagent/opa:1.23.3 test /p/campus.rego /p/campus_test.rego /c/access-matrix.yml /c/addressing-plan.yml -v
       - name: Posture collector tests
         working-directory: posture/collector
         run: python3 -m unittest

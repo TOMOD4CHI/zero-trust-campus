@@ -15,15 +15,18 @@ def openssl(*args):
 
 def make_ca(d, name):
     openssl("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes", "-days", "2",
-            "-keyout", f"{d}/{name}.key", "-out", f"{d}/{name}.crt", "-subj", f"/CN={name}")
+            "-keyout", f"{d}/{name}.key", "-out", f"{d}/{name}.crt", "-subj", f"/CN={name}",
+            "-addext", "keyUsage=critical,keyCertSign,cRLSign")
 
 
 def make_cert(d, name, ca, san):
     openssl("req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256", "-nodes",
             "-keyout", f"{d}/{name}.key", "-out", f"{d}/{name}.csr", "-subj", f"/CN={name}",
             "-addext", f"subjectAltName={san}")
+    Path(d, f"{name}.ext").write_text("authorityKeyIdentifier=keyid\n")  # Python 3.13 insists on it
     openssl("x509", "-req", "-in", f"{d}/{name}.csr", "-CA", f"{d}/{ca}.crt", "-CAkey", f"{d}/{ca}.key",
-            "-copy_extensions", "copy", "-days", "2", "-out", f"{d}/{name}.crt")
+            "-copy_extensions", "copy", "-days", "2", "-out", f"{d}/{name}.crt",
+            "-extfile", f"{d}/{name}.ext")
 
 
 class FakeOPA(BaseHTTPRequestHandler):
