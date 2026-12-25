@@ -6,7 +6,7 @@
 
 **Tasks:** S6 in [the plan](../../docs/plan.md)
 
-**State:** the VLANs and their isolation work in EVE-NG. Still to do: IPsec with the other sites, and the laptop as a campus PC.
+**State:** the VLANs and their isolation work in EVE-NG, and the laptop is a staff PC in VLAN 40. Still to do: IPsec with the real other sites, then opening LMS from the laptop.
 
 | File | Use |
 |---|---|
@@ -24,7 +24,18 @@
 |---|---|---|---|
 | 1 | `default` (NAT) | Cloud0, `pnet0` | EVE's web page |
 | 2 | `campus-wan`, isolated, PC = `172.16.3.1/24` | Cloud1, `pnet1` | VyOS `eth0`, outside |
-| 3 | `campus-lan`, isolated, no address | Cloud2, `pnet2` | The laptop, later |
+| 3 | `campus-lan`, isolated, PC = `10.3.40.10/24` | Cloud2, `pnet2` | The laptop, staff PC in VLAN 40 |
+
+For `campus-lan`, `virsh net-edit campus-lan` needs these lines before `</network>`. They apply when the network restarts, with the EVE-NG VM off:
+
+```xml
+<dns enable='no'/>
+<ip address='10.3.40.10' netmask='255.255.255.0'/>
+<route family='ipv4' address='10.1.0.0' prefix='16' gateway='10.3.40.1'/>
+<route family='ipv4' address='10.3.0.0' prefix='16' gateway='10.3.40.1'/>
+```
+
+Not `10.0.0.0/8`: on a Wi-Fi that uses `10.x` addresses, it could cut the laptop's Internet.
 
 **2. Images.** They are not in Git. The names must match the lab file:
 
@@ -53,6 +64,9 @@ On the router, `show interfaces` lists `172.16.3.2/24` on `eth0` and `10.3.<vlan
 | student | `ping 10.3.20.1` | Replies: its own gateway |
 | guest | `ping 10.3.50.1` | Replies: its own gateway |
 | guest | `ping 10.3.20.10` | **Timeout**: scenario 9 |
+| The laptop | `ping 10.3.40.1` | Replies: its own gateway |
+| The laptop | `ping 10.3.20.10` | **Timeout**: staff cannot reach students |
+| The laptop | `ip route get 1.1.1.1` | The home Internet, not `virbr-clan` |
 | The PC | `ping 172.16.3.2` | Replies |
 | The PC | `ssh vyos@172.16.3.2` | **Timeout**: the router accepts only ping |
 
@@ -70,4 +84,4 @@ Evidence for scenario 9 is in [tests/evidence/scenario-09](../../tests/evidence/
 
 - **No default route, on purpose.** The router only knows the way to the other sites, so nothing goes out to the Internet or to the home network.
 - **Stage 2** loads on top of stage 1 without error on VyOS 2026.11. The tunnels stay down until the other sites are reachable through WireGuard.
-- **No staff PC in the lab.** The laptop will take that place in VLAN 40; the switch still needs a port for it.
+- **The staff PC is the real laptop**, on switch port `e0/3`. A new port waits about 30 seconds before it passes traffic.

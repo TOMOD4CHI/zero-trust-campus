@@ -1,5 +1,5 @@
 ! sw-c, Cisco IOL L2 switch. Paste after "enable" and "configure terminal".
-! e0/0 = trunk to VyOS eth1, e0/1 = student PC, e0/2 = guest PC
+! e0/0 = trunk to VyOS eth1, e0/1 = student PC, e0/2 = guest PC, e0/3 = the real laptop
 hostname sw-c
 no ip domain-lookup
 vlan 10
@@ -23,5 +23,8 @@ interface e0/1
 interface e0/2
  switchport mode access
  switchport access vlan 50
+interface e0/3
+ switchport mode access
+ switchport access vlan 40
 end
 write memory
