@@ -16,7 +16,7 @@ sudo install -d -o syslog -g adm -m 750 /var/log/campus
 sudo systemctl restart rsyslog
 ```
 
-One folder per source in `/var/log/campus` (envoy, opa, keycloak, vyos-a, vyos-b, vyos-c, tacacs), one file per day.
+One folder per source in `/var/log/campus` (envoy, opa, keycloak, posture, vyos-a, vyos-b, vyos-c, tacacs), one file per day.
 
 ## Check
 

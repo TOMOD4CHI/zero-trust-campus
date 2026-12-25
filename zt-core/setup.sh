@@ -35,6 +35,10 @@ fi
 [ -f secrets/envoy/device-ca.pem ] || cp secrets/ca.pem secrets/envoy/device-ca.pem
 chmod 644 keycloak/*.json opa-dev/* envoy/*.yaml; chmod 755 keycloak opa-dev
 [ "${1:-}" = "--secrets-only" ] && exit 0
+# Sans ces fichiers, OPA ne connait aucun appareil et tout le monde recoit 403
+for f in secrets/ca.crt secrets/posture.crt secrets/posture.key registry/devices.json; do
+  [ -f "../posture/$f" ] || { echo "ERREUR : il manque posture/$f. Voir posture/README.md"; exit 1; }
+done
 essai() { for i in 1 2 3 4 5; do "$@" && return 0; echo "Internet lent, nouvel essai ($i/5)..."; sleep 15; done; return 1; }
 echo "Telechargement des programmes (plusieurs minutes)..."
 essai docker compose pull -q

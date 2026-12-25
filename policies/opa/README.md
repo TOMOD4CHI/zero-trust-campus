@@ -31,22 +31,15 @@ LMS and teaching need a registered device only. The `owner`, `posture` and `stal
 
 ## Deploy
 
-### Switch zt-core to these rules
+`zt-core/docker-compose.yml` loads these rules and the two files of `contracts/` directly. To install it, see [zt-core](../../zt-core/README.md).
 
-**First** install the posture collector and register the devices. Until then every device is unknown and **everyone gets 403**.
+After any change here or in `contracts/`, restart OPA from `zt-core/`:
 
-In `zt-core/docker-compose.yml`, change the `opa` service:
-
-```yaml
-    command: [run, --server, --addr=0.0.0.0:8181, --config-file=/config.yaml,
-              /policy/campus.rego, /policy/mask.rego, /contracts/access-matrix.yml, /contracts/addressing-plan.yml]
-    volumes:
-      - ../policies/opa:/policy:ro
-      - ../contracts:/contracts:ro
-      - ./opa-dev/config.yaml:/config.yaml:ro
+```
+sudo docker compose up -d --force-recreate opa
 ```
 
-Then run `sudo docker compose up -d --force-recreate opa`. Envoy needs no change. Restart OPA after any change in `contracts/`.
+The collector gives it the devices again within 2 seconds.
 
 Zones come from the client's address. While `zt-core` is on a VMware NAT network, finance and netmgmt answer `zone`.
 
@@ -59,6 +52,6 @@ docker run --rm -v "$PWD/policies/opa:/p:ro" -v "$PWD/contracts:/c:ro" openpolic
 policies/opa/integration/run.sh
 ```
 
-The second command starts the Envoy config from `zt-core/`, these rules and the posture collector on the campus addresses, then plays the scenarios. It takes about 30 seconds. **Only the Keycloak login is replaced:** the test signs its own tokens.
+The second command starts the Envoy config from `zt-core/`, these rules and the posture collector on the campus addresses, then plays the scenarios. It takes about 30 seconds. Stop zt-core first on the same machine (`sudo docker compose down`, never with `-v`): both use `10.78.0.0/24`. **Only the Keycloak login is replaced:** the test signs its own tokens.
 
 `tests/sample-input.json` is a real request from that test, without its token.

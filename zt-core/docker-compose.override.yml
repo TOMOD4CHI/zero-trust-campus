@@ -6,3 +6,5 @@ services:
     logging: {driver: syslog, options: {syslog-address: "udp://10.1.90.10:514", syslog-format: rfc5424, tag: opa}}
   keycloak:
     logging: {driver: syslog, options: {syslog-address: "udp://10.1.90.10:514", syslog-format: rfc5424, tag: keycloak}}
+  collector:
+    logging: {driver: syslog, options: {syslog-address: "udp://10.1.90.10:514", syslog-format: rfc5424, tag: posture}}

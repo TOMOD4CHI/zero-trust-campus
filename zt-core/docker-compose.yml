@@ -44,10 +44,14 @@ services:
   opa:
     image: openpolicyagent/opa:1.23.3-envoy
     restart: unless-stopped
-    command: [run, --server, --addr=0.0.0.0:8181, --config-file=/policy/config.yaml, /policy/campus.rego, /policy/mask.rego]
-    volumes: [./opa-dev:/policy:ro]
+    command: [run, --server, --addr=0.0.0.0:8181, --config-file=/config.yaml,
+              /policy/campus.rego, /policy/mask.rego, /contracts/access-matrix.yml, /contracts/addressing-plan.yml]
+    volumes:
+      - ../policies/opa:/policy:ro
+      - ../contracts:/contracts:ro
+      - ./opa-dev/config.yaml:/config.yaml:ro
     networks:
-      core: {ipv4_address: 10.77.0.20}
+      policy: {ipv4_address: 10.78.0.20}
 
   envoy:
     image: envoyproxy/envoy:v1.40.2
@@ -60,10 +64,28 @@ services:
       - ./envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
       - ./secrets/envoy:/etc/campus:ro
 
+  collector:
+    build: ../posture/collector
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment: {OPA_URL: "http://opa:8181"}
+    volumes:
+      - ../posture/secrets:/certs:ro
+      - ../posture/registry:/registry
+    ports: ["${POSTURE_BIND:-127.0.0.1}:8443:8443"]
+    networks: [policy, posture]
+
 networks:
   core:
     internal: true          # aucun port publie, pas d'Internet
     ipam:
       config: [{subnet: 10.77.0.0/24}]
+  policy:                   # OPA seul : qui atteint son port peut changer ses donnees
+    internal: true
+    ipam:
+      config: [{subnet: 10.78.0.0/24}]
+  posture:                  # cote appareils : un reseau "internal" ne peut pas publier de port
 volumes:
   pgdata:

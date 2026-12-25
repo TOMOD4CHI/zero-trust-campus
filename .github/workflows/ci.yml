@@ -33,7 +33,6 @@ jobs:
         run: |
           opa() { docker run --rm -v "$PWD:/r:ro" -w /r openpolicyagent/opa:1.23.3 "$@"; }
           opa test policies/opa/campus.rego policies/opa/campus_test.rego contracts/access-matrix.yml contracts/addressing-plan.yml -v
-          if [ -d zt-core/opa-dev ]; then opa test zt-core/opa-dev -v; fi   # until zt-core uses policies/opa
       - name: Posture collector tests
         if: '!cancelled()'
         working-directory: posture/collector
