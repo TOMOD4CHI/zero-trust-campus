@@ -4,7 +4,7 @@
 set -euo pipefail
 IP_SERVEUR=10.1.60.30          # adresse prevue dans le plan du groupe
 IP_ZTCORE=10.1.60.10
-RESEAU=10.1.60.0/24            # seuls ces equipements peuvent parler au serveur
+RESEAU="10.1.60.0/24, 10.1.10.0/24, 10.2.10.0/24, 10.3.10.0/24, 10.255.0.2/32, 10.255.0.6/32"
 IP_LOGS=10.1.90.10
 COMMIT=f69cfa5942f767e30073c11ca5fcbd59e68e54db
 SRC=/opt/tacacs-src
@@ -78,8 +78,7 @@ id = tac_plus-ng {
         script {
             if (service == shell) {
                 if (cmd == "") { set priv-lvl = 15 permit }
-                if (cmd =~ /^show (running-config|startup-config|tech-support)/) deny
-                if (cmd =~ /^show /) permit
+                if (cmd =~ /^show (version|vlan|interfaces|ip|mac|clock)( |$)/) permit
                 if (cmd =~ /^(ping|traceroute) /) permit
                 if (cmd =~ /^(exit|logout|quit)( |$)/) permit
                 deny
