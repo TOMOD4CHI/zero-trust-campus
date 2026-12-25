@@ -22,6 +22,6 @@ One folder per source in `/var/log/campus` (envoy, opa, keycloak, vyos-a, tacacs
 
 ```
 sudo grep -rh '"status":403' /var/log/campus/envoy | tail -n 5
-sudo grep -rh 'FWD-filter-default-D' /var/log/campus/vyos-a | tail -n 5
+sudo grep -rh 'default-D' /var/log/campus/vyos-a | tail -n 5
 sudo grep -rh 'AUTHZ-FAIL' /var/log/campus/ | tail -n 5
 ```
