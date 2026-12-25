@@ -67,5 +67,6 @@ for chain in config["static_resources"]["listeners"][0]["filter_chains"]:
             provider["local_jwks"] = {"inline_string": json.dumps(jwks)}
             changed += 1
 assert changed == 4, "envoy.yaml changed shape: check this script"
-(T / "envoy.yaml").write_text(yaml.safe_dump(config))
+# The test apps share Envoy's 127.0.0.1, wherever the real ones run
+(T / "envoy.yaml").write_text(yaml.safe_dump(config).replace("10.1.70.10", "127.0.0.1"))
 subprocess.run(["chmod", "-R", "a+rwX", T], check=True)

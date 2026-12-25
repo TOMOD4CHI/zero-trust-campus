@@ -23,7 +23,7 @@ services:
       students: {ipv4_address: 10.3.20.10}
       admin: {ipv4_address: 10.3.40.10}
       itadmin: {ipv4_address: 10.2.15.10}
-  apps:   # shares Envoy's 127.0.0.1, as on zt-core today
+  apps:   # shares Envoy's 127.0.0.1, see prepare.py
     image: python:3.13-slim
     network_mode: service:envoy
     depends_on: [envoy]
