@@ -38,6 +38,10 @@ jobs:
         if: '!cancelled()'
         working-directory: posture/collector
         run: python3 -m unittest
+      - name: Posture agent tests
+        if: '!cancelled()'
+        working-directory: posture/agent
+        run: python3 -m unittest
       - name: Scripts and Compose files are valid
         if: '!cancelled()'
         run: |
