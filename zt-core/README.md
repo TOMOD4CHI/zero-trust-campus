@@ -41,6 +41,7 @@ sudo docker compose up -d --force-recreate envoy
 
 The apps run on their own server, `10.1.70.10`: start them first (see [apps](../apps/README.md)).
 `docker-compose.override.yml` sends the logs to the log server, `10.1.90.10`.
+The OPA rules are in [policies/opa](../policies/opa/README.md). `opa-dev/config.yaml` only gives the path and port that Envoy calls.
 
 ## Check
 
@@ -63,6 +64,5 @@ Finance also needs the staff network (VLAN 40) and office hours.
 
 ## Not done yet
 
-- The rules in `opa-dev/` are no longer used. Only its `config.yaml` is: it gives the path and port that Envoy calls.
 - The server certificate comes from a temporary CA made by `setup.sh`.
 - DNS (dnsmasq) is not included.
