@@ -1,0 +1,117 @@
+# VyOS-A, stage 1: VLANs, zones and Site A's own traffic, before IPsec. Written for VyOS Stream 2026.11.
+# Paste after typing "configure". Then: compare, commit, save.
+# Router already in use: type "delete firewall" before pasting, or the old rules keep blocking the new traffic.
+# eth4 must exist before the commit: add its card to the VM first.
+# Addresses come from contracts/addressing-plan.yml.
+# One card per VLAN: eth0 = outside (VMnet10), eth1 to eth3 = servers (VMnet11 to 13), eth4 = management (VMnet14).
+
+set system host-name 'vyos-a'
+set system time-zone 'Africa/Tunis'
+
+# Interfaces
+set interfaces ethernet eth0 description 'WAN'
+set interfaces ethernet eth0 address '172.16.1.2/24'
+set interfaces ethernet eth1 description 'ZTCORE'
+set interfaces ethernet eth1 address '10.1.60.1/24'
+set interfaces ethernet eth2 description 'APPS'
+set interfaces ethernet eth2 address '10.1.70.1/24'
+set interfaces ethernet eth3 description 'MON'
+set interfaces ethernet eth3 address '10.1.90.1/24'
+set interfaces ethernet eth4 description 'MGMT'
+set interfaces ethernet eth4 address '10.1.10.1/24'
+
+# Only the other sites' outside addresses. No default route, on purpose.
+set protocols static route 172.16.0.0/16 next-hop 172.16.1.1
+
+# Replies to allowed traffic pass; broken packets do not
+set firewall global-options state-policy established action 'accept'
+set firewall global-options state-policy related action 'accept'
+set firewall global-options state-policy invalid action 'drop'
+
+# Ping to and from the router itself
+set firewall ipv4 name PING-ONLY default-action 'drop'
+set firewall ipv4 name PING-ONLY default-log
+set firewall ipv4 name PING-ONLY rule 10 action 'accept'
+set firewall ipv4 name PING-ONLY rule 10 protocol 'icmp'
+set firewall ipv4 name PING-ONLY rule 10 icmp type-name 'echo-request'
+
+# Envoy is the only machine that reaches the apps
+set firewall ipv4 name ZTCORE-APPS default-action 'drop'
+set firewall ipv4 name ZTCORE-APPS default-log
+set firewall ipv4 name ZTCORE-APPS rule 10 description 'Envoy to the five apps'
+set firewall ipv4 name ZTCORE-APPS rule 10 action 'accept'
+set firewall ipv4 name ZTCORE-APPS rule 10 protocol 'tcp'
+set firewall ipv4 name ZTCORE-APPS rule 10 source address '10.1.60.10'
+set firewall ipv4 name ZTCORE-APPS rule 10 destination address '10.1.70.10'
+set firewall ipv4 name ZTCORE-APPS rule 10 destination port '8001-8005'
+
+# zt-core sends its logs
+set firewall ipv4 name ZTCORE-MON default-action 'drop'
+set firewall ipv4 name ZTCORE-MON default-log
+set firewall ipv4 name ZTCORE-MON rule 10 description 'Envoy, OPA, Keycloak and TACACS+ logs'
+set firewall ipv4 name ZTCORE-MON rule 10 action 'accept'
+set firewall ipv4 name ZTCORE-MON rule 10 protocol 'udp'
+set firewall ipv4 name ZTCORE-MON rule 10 source address '10.1.60.10'
+set firewall ipv4 name ZTCORE-MON rule 10 destination address '10.1.90.10'
+set firewall ipv4 name ZTCORE-MON rule 10 destination port '514'
+
+# The router sends its own logs, dropped packets included
+set system syslog remote 10.1.90.10 facility all level 'info'
+set firewall ipv4 name LOCAL-MON default-action 'drop'
+set firewall ipv4 name LOCAL-MON default-log
+set firewall ipv4 name LOCAL-MON rule 10 action 'accept'
+set firewall ipv4 name LOCAL-MON rule 10 protocol 'icmp'
+set firewall ipv4 name LOCAL-MON rule 10 icmp type-name 'echo-request'
+set firewall ipv4 name LOCAL-MON rule 20 description 'Router logs'
+set firewall ipv4 name LOCAL-MON rule 20 action 'accept'
+set firewall ipv4 name LOCAL-MON rule 20 protocol 'udp'
+set firewall ipv4 name LOCAL-MON rule 20 destination address '10.1.90.10'
+set firewall ipv4 name LOCAL-MON rule 20 destination port '514'
+
+# Network devices in VLAN 10 ask TACACS+ who may log in
+set firewall ipv4 name MGMT-ZTCORE default-action 'drop'
+set firewall ipv4 name MGMT-ZTCORE default-log
+set firewall ipv4 name MGMT-ZTCORE rule 10 description 'TACACS+'
+set firewall ipv4 name MGMT-ZTCORE rule 10 action 'accept'
+set firewall ipv4 name MGMT-ZTCORE rule 10 protocol 'tcp'
+set firewall ipv4 name MGMT-ZTCORE rule 10 destination address '10.1.60.30'
+set firewall ipv4 name MGMT-ZTCORE rule 10 destination port '49'
+
+# Zones: anything between two zones without a rule is dropped and logged
+set firewall zone WAN member interface 'eth0'
+set firewall zone ZTCORE member interface 'eth1'
+set firewall zone APPS member interface 'eth2'
+set firewall zone MON member interface 'eth3'
+set firewall zone MGMT member interface 'eth4'
+set firewall zone LOCAL local-zone
+set firewall zone WAN default-action 'drop'
+set firewall zone WAN default-log
+set firewall zone ZTCORE default-action 'drop'
+set firewall zone ZTCORE default-log
+set firewall zone APPS default-action 'drop'
+set firewall zone APPS default-log
+set firewall zone MON default-action 'drop'
+set firewall zone MON default-log
+set firewall zone MGMT default-action 'drop'
+set firewall zone MGMT default-log
+set firewall zone LOCAL default-action 'drop'
+set firewall zone LOCAL default-log
+
+# Between the servers
+set firewall zone APPS from ZTCORE firewall name 'ZTCORE-APPS'
+set firewall zone MON from ZTCORE firewall name 'ZTCORE-MON'
+set firewall zone ZTCORE from MGMT firewall name 'MGMT-ZTCORE'
+
+# Towards the router
+set firewall zone LOCAL from WAN firewall name 'PING-ONLY'
+set firewall zone LOCAL from ZTCORE firewall name 'PING-ONLY'
+set firewall zone LOCAL from APPS firewall name 'PING-ONLY'
+set firewall zone LOCAL from MON firewall name 'PING-ONLY'
+set firewall zone LOCAL from MGMT firewall name 'PING-ONLY'
+
+# From the router
+set firewall zone WAN from LOCAL firewall name 'PING-ONLY'
+set firewall zone ZTCORE from LOCAL firewall name 'PING-ONLY'
+set firewall zone APPS from LOCAL firewall name 'PING-ONLY'
+set firewall zone MON from LOCAL firewall name 'LOCAL-MON'
+set firewall zone MGMT from LOCAL firewall name 'PING-ONLY'
