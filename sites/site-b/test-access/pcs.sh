@@ -1,3 +1,4 @@
+#!/bin/bash
 # One PC per VLAN of Site B, the switch and the portal. Run with sudo.
 e=$(ls /sys/class/net | grep '^eth' | head -1)
 ip link add br0 type bridge vlan_filtering 1 vlan_default_pvid 0; ip link set br0 up; ip link set $e up master br0
