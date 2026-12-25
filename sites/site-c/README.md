@@ -13,6 +13,7 @@
 | `Site-C.unl` | EVE-NG lab: router, switch, one student PC and one guest PC |
 | `vyos-c.stage1.txt` | Router: VLANs, zones, default deny |
 | `vyos-c.stage2.example` | Router: IPsec tunnels, to load after stage 1 with the real keys |
+| `vyos-c.stage3.txt` | Router: what Site C may reach in the datacenter, to load after stage 2 |
 | `sw-c.txt` | Cisco IOL L2 switch |
 
 ## Deploy
