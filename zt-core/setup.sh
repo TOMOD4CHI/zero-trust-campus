@@ -33,14 +33,12 @@ if [ ! -f secrets/envoy/server.pem ]; then
 fi
 # CA des appareils : celle de Shino si elle est la, sinon la CA provisoire
 [ -f secrets/envoy/device-ca.pem ] || cp secrets/ca.pem secrets/envoy/device-ca.pem
-chmod 644 keycloak/*.json opa-dev/* envoy/*.yaml ../apps/campus-app/app.py; chmod 755 keycloak opa-dev
+chmod 644 keycloak/*.json opa-dev/* envoy/*.yaml; chmod 755 keycloak opa-dev
 [ "${1:-}" = "--secrets-only" ] && exit 0
 essai() { for i in 1 2 3 4 5; do "$@" && return 0; echo "Internet lent, nouvel essai ($i/5)..."; sleep 15; done; return 1; }
 echo "Telechargement des programmes (plusieurs minutes)..."
 essai docker compose pull -q
-essai docker compose -f ../apps/docker-compose.yml pull -q
 docker compose up -d
-docker compose -f ../apps/docker-compose.yml up -d
 echo "Attente de Keycloak (2 a 5 minutes la premiere fois)..."
 for _ in $(seq 120); do
   curl -sf http://10.77.0.10:8080/realms/campus >/dev/null && { ok=1; break; }; sleep 5

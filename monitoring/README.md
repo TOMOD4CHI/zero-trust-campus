@@ -8,8 +8,20 @@
 
 ## Deploy
 
-To be written with the first working version.
+On `logs` (`10.1.90.10`):
+
+```
+sudo cp 10-campus.conf /etc/rsyslog.d/
+sudo install -d -o syslog -g adm -m 750 /var/log/campus
+sudo systemctl restart rsyslog
+```
+
+One folder per source in `/var/log/campus` (envoy, opa, keycloak, vyos-a, tacacs), one file per day.
 
 ## Check
 
-To be written with the first working version.
+```
+sudo grep -rh '"status":403' /var/log/campus/envoy | tail -n 5
+sudo grep -rh 'FWD-filter-default-D' /var/log/campus/vyos-a | tail -n 5
+sudo grep -rh 'AUTHZ-FAIL' /var/log/campus/ | tail -n 5
+```
