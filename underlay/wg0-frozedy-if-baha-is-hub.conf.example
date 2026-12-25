@@ -1,0 +1,11 @@
+[Interface]
+PrivateKey = KEEP_THE_ONE_THE_APP_CREATED
+Address = 10.200.0.2/24
+MTU = 1420
+
+[Peer]
+# Baha, the hub
+PublicKey = BAHA_PUBLIC_KEY
+Endpoint = BAHA_PUBLIC_IP:51820
+AllowedIPs = 10.200.0.0/24, 172.16.0.0/16
+PersistentKeepalive = 25
