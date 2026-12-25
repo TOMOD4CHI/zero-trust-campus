@@ -16,7 +16,10 @@ def call(ip, port, name, pc, method, path, body=None, headers={}):
     real = c._create_connection
     c._create_connection = lambda addr, *a, **k: real((ip, port), *a, **k)   # no DNS here
     try:
-        c.request(method, path, body, headers)
+        try:
+            c.request(method, path, body, headers)
+        except BrokenPipeError:   # Envoy hung up while we were sending: its reason is still waiting to be read
+            pass
         r = c.getresponse()
         text = r.read().decode(errors="replace")
         reason = text.split("Raison : ")[1].split("<")[0] if "Raison : " in text else ""
