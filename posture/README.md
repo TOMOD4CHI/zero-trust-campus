@@ -96,6 +96,8 @@ Also `restore`, `flag` and `unflag`. OPA has the change about 2 seconds later. T
 ./test_with_opa.sh                      # with a real OPA, from this folder
 ```
 
+Measured on the real laptop: firewall off seen after 3 s, back on after 27 s. The worst case is about 32 s. See [the evidence](../tests/evidence/posture_agent_test/).
+
 ## Good to know
 
 - **OPA restarts:** the collector sends everything again within 2 seconds.
