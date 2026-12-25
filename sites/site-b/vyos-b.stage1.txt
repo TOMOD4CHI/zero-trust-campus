@@ -1,0 +1,90 @@
+# VyOS-B, stage 1: VLANs and isolation, before IPsec. Written for VyOS Stream 2026.11.
+# Paste after typing "configure". Then: compare, commit, save.
+# Addresses come from contracts/addressing-plan.yml.
+# eth0 = outside (Cloud1). eth1 = trunk to the switch.
+
+set system host-name 'vyos-b'
+set system time-zone 'Africa/Tunis'
+
+# Interfaces
+set interfaces ethernet eth0 description 'WAN'
+set interfaces ethernet eth0 address '172.16.2.2/24'
+set interfaces ethernet eth1 description 'TRUNK'
+set interfaces ethernet eth1 vif 10 description 'MGMT'
+set interfaces ethernet eth1 vif 10 address '10.2.10.1/24'
+set interfaces ethernet eth1 vif 15 description 'ITADMIN'
+set interfaces ethernet eth1 vif 15 address '10.2.15.1/24'
+set interfaces ethernet eth1 vif 20 description 'STUDENTS'
+set interfaces ethernet eth1 vif 20 address '10.2.20.1/24'
+set interfaces ethernet eth1 vif 30 description 'FACULTY'
+set interfaces ethernet eth1 vif 30 address '10.2.30.1/24'
+set interfaces ethernet eth1 vif 40 description 'ADMIN'
+set interfaces ethernet eth1 vif 40 address '10.2.40.1/24'
+set interfaces ethernet eth1 vif 50 description 'GUESTS'
+set interfaces ethernet eth1 vif 50 address '10.2.50.1/24'
+set interfaces ethernet eth1 vif 80 description 'DMZ'
+set interfaces ethernet eth1 vif 80 address '10.2.80.1/24'
+
+# Only the other sites' outside addresses. No default route, on purpose.
+set protocols static route 172.16.0.0/16 next-hop 172.16.2.1
+
+# Replies to allowed traffic pass; broken packets do not
+set firewall global-options state-policy established action 'accept'
+set firewall global-options state-policy related action 'accept'
+set firewall global-options state-policy invalid action 'drop'
+
+# The only thing allowed at this stage: ping to and from the router itself
+set firewall ipv4 name PING-ONLY default-action 'drop'
+set firewall ipv4 name PING-ONLY default-log
+set firewall ipv4 name PING-ONLY rule 10 action 'accept'
+set firewall ipv4 name PING-ONLY rule 10 protocol 'icmp'
+set firewall ipv4 name PING-ONLY rule 10 icmp type-name 'echo-request'
+
+# Zones: anything between two zones without a rule is dropped and logged
+set firewall zone WAN member interface 'eth0'
+set firewall zone MGMT member interface 'eth1.10'
+set firewall zone ITADMIN member interface 'eth1.15'
+set firewall zone STUDENTS member interface 'eth1.20'
+set firewall zone FACULTY member interface 'eth1.30'
+set firewall zone ADMIN member interface 'eth1.40'
+set firewall zone GUESTS member interface 'eth1.50'
+set firewall zone DMZ member interface 'eth1.80'
+set firewall zone LOCAL local-zone
+set firewall zone WAN default-action 'drop'
+set firewall zone WAN default-log
+set firewall zone MGMT default-action 'drop'
+set firewall zone MGMT default-log
+set firewall zone ITADMIN default-action 'drop'
+set firewall zone ITADMIN default-log
+set firewall zone STUDENTS default-action 'drop'
+set firewall zone STUDENTS default-log
+set firewall zone FACULTY default-action 'drop'
+set firewall zone FACULTY default-log
+set firewall zone ADMIN default-action 'drop'
+set firewall zone ADMIN default-log
+set firewall zone GUESTS default-action 'drop'
+set firewall zone GUESTS default-log
+set firewall zone DMZ default-action 'drop'
+set firewall zone DMZ default-log
+set firewall zone LOCAL default-action 'drop'
+set firewall zone LOCAL default-log
+
+# Towards the router
+set firewall zone LOCAL from WAN firewall name 'PING-ONLY'
+set firewall zone LOCAL from MGMT firewall name 'PING-ONLY'
+set firewall zone LOCAL from ITADMIN firewall name 'PING-ONLY'
+set firewall zone LOCAL from STUDENTS firewall name 'PING-ONLY'
+set firewall zone LOCAL from FACULTY firewall name 'PING-ONLY'
+set firewall zone LOCAL from ADMIN firewall name 'PING-ONLY'
+set firewall zone LOCAL from GUESTS firewall name 'PING-ONLY'
+set firewall zone LOCAL from DMZ firewall name 'PING-ONLY'
+
+# From the router
+set firewall zone WAN from LOCAL firewall name 'PING-ONLY'
+set firewall zone MGMT from LOCAL firewall name 'PING-ONLY'
+set firewall zone ITADMIN from LOCAL firewall name 'PING-ONLY'
+set firewall zone STUDENTS from LOCAL firewall name 'PING-ONLY'
+set firewall zone FACULTY from LOCAL firewall name 'PING-ONLY'
+set firewall zone ADMIN from LOCAL firewall name 'PING-ONLY'
+set firewall zone GUESTS from LOCAL firewall name 'PING-ONLY'
+set firewall zone DMZ from LOCAL firewall name 'PING-ONLY'

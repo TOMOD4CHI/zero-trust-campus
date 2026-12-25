@@ -1,0 +1,12 @@
+#!/bin/bash
+# Run on the EVE-NG VM after starting the Site-B lab. Turns the lab's "sw-b" bridge into a VLAN
+# switch with the same ports as sw-b.txt, until the Cisco IOL image is available.
+set -e
+br=vnet0_2
+ip link set $br type bridge vlan_filtering 1
+port(){ bridge vlan del dev $1 vid 1 2>/dev/null || true; }
+port vunl0_1_1; for v in 10 15 20 30 40 50 80; do bridge vlan add dev vunl0_1_1 vid $v; done
+while read -r p v; do port $p; bridge vlan add dev $p vid $v pvid untagged; done <<< "vunl0_2_0 20
+vunl0_3_0 50
+vunl0_4_0 40"
+bridge vlan show | grep -A7 vunl
