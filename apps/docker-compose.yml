@@ -1,6 +1,5 @@
 # 5 sites web, un seul programme (campus-app/app.py).
-# APPS_BIND = 127.0.0.1 tant qu'ils sont sur zt-core.
-# Plus tard, sur la machine "apps" : APPS_BIND=10.1.70.10
+# Sur la machine "apps" : APPS_BIND=10.1.70.10 dans le fichier .env
 name: campus-apps
 x-app: &app
   image: python:3.13-alpine

@@ -14,7 +14,10 @@ On Ubuntu 24.04 with Docker and Compose v2:
 sudo bash setup.sh
 ```
 
-The script creates `.env` and `secrets/` (both ignored by Git), then starts everything, including the apps in `../apps`.
+The script creates `.env` and `secrets/` (both ignored by Git), then starts PostgreSQL, Keycloak, OPA and Envoy.
+The apps run on their own server, `10.1.70.10`: start them first (see [apps](../apps/README.md)).
+`docker-compose.override.yml` sends the logs to the log server, `10.1.90.10`.
+
 To verify device certificates against the group CA, copy its public certificate and restart Envoy:
 
 ```

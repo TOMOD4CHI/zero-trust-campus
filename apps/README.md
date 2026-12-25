@@ -8,14 +8,14 @@
 
 ## Deploy
 
-`zt-core/setup.sh` starts the apps on the same machine. To run them on their own node:
+On the `apps` server (`10.1.70.10`), with Docker and Compose v2:
 
 ```
-sudo APPS_BIND=10.1.70.10 docker compose up -d
+cp .env.example .env
+sudo docker compose up -d
 ```
-
-Envoy still points to `127.0.0.1` for now, so its app addresses must change at the same time.
 
 ## Check
 
-Each app answers with its name and the signed-in user, on ports 8001 to 8005.
+From `zt-core`: `curl http://10.1.70.10:8001/` answers. Ports: 8001 lms, 8002 teaching, 8003 records, 8004 finance, 8005 netmgmt.
+Users must go through Envoy: VyOS lets only `10.1.60.10` reach these ports.
