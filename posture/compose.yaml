@@ -1,0 +1,25 @@
+# Collector with its own OPA, to run and test posture alone.
+# On zt-core, copy only the "collector" service next to the existing OPA.
+services:
+  collector:
+    build: collector
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      OPA_URL: http://opa:8181
+    volumes:
+      - ${CERTS:-./secrets}:/certs:ro          # posture.crt, posture.key, ca.crt
+      - ${REGISTRY_DIR:-./registry}:/registry  # devices.json, a folder and not the single file
+    ports:
+      - "${LISTEN:-127.0.0.1}:8443:8443"
+    networks: [inside, outside]
+  opa:
+    image: openpolicyagent/opa:1.23.3
+    command: ["run", "--server", "--addr=0.0.0.0:8181", "--log-level=error"]
+    networks: [inside]                         # no published port: only the collector reaches it
+networks:
+  inside:
+    internal: true
+  outside:
