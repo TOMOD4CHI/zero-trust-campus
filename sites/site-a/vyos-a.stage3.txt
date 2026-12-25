@@ -1,0 +1,71 @@
+# VyOS-A, stage 3: what Sites B and C may reach in Site A. Written for VyOS Stream 2026.11.
+# Load stages 1 and 2 first: the VPN zone comes from stage 2.
+# Paste after typing "configure". Then: compare, commit, save.
+# Addresses come from contracts/addressing-plan.yml. Rules come from docs/architecture.md, section 6.
+
+# Users: IT admins, students, teachers, staff. Guests (VLAN 50) are left out on purpose.
+set firewall group network-group USERS network '10.2.15.0/24'
+set firewall group network-group USERS network '10.2.20.0/24'
+set firewall group network-group USERS network '10.2.30.0/24'
+set firewall group network-group USERS network '10.2.40.0/24'
+set firewall group network-group USERS network '10.3.20.0/24'
+set firewall group network-group USERS network '10.3.30.0/24'
+set firewall group network-group USERS network '10.3.40.0/24'
+
+# Network devices: the VLAN 10 of each site, and the two routers seen from their tunnel address
+set firewall group network-group DEVICES network '10.2.10.0/24'
+set firewall group network-group DEVICES network '10.3.10.0/24'
+set firewall group network-group DEVICES network '10.255.0.2/32'
+set firewall group network-group DEVICES network '10.255.0.6/32'
+
+# To zt-core: Envoy, posture, DNS and TACACS+, nothing else
+set firewall ipv4 name VPN-ZTCORE default-action 'drop'
+set firewall ipv4 name VPN-ZTCORE default-log
+set firewall ipv4 name VPN-ZTCORE rule 10 description 'Users to Envoy, the only way to the apps'
+set firewall ipv4 name VPN-ZTCORE rule 10 action 'accept'
+set firewall ipv4 name VPN-ZTCORE rule 10 protocol 'tcp'
+set firewall ipv4 name VPN-ZTCORE rule 10 source group network-group 'USERS'
+set firewall ipv4 name VPN-ZTCORE rule 10 destination address '10.1.60.10'
+set firewall ipv4 name VPN-ZTCORE rule 10 destination port '443'
+set firewall ipv4 name VPN-ZTCORE rule 20 description 'Device reports to the posture collector'
+set firewall ipv4 name VPN-ZTCORE rule 20 action 'accept'
+set firewall ipv4 name VPN-ZTCORE rule 20 protocol 'tcp'
+set firewall ipv4 name VPN-ZTCORE rule 20 source group network-group 'USERS'
+set firewall ipv4 name VPN-ZTCORE rule 20 destination address '10.1.60.20'
+set firewall ipv4 name VPN-ZTCORE rule 20 destination port '8443'
+set firewall ipv4 name VPN-ZTCORE rule 30 description 'Campus names'
+set firewall ipv4 name VPN-ZTCORE rule 30 action 'accept'
+set firewall ipv4 name VPN-ZTCORE rule 30 protocol 'tcp_udp'
+set firewall ipv4 name VPN-ZTCORE rule 30 source group network-group 'USERS'
+set firewall ipv4 name VPN-ZTCORE rule 30 destination address '10.1.60.53'
+set firewall ipv4 name VPN-ZTCORE rule 30 destination port '53'
+set firewall ipv4 name VPN-ZTCORE rule 40 description 'TACACS+'
+set firewall ipv4 name VPN-ZTCORE rule 40 action 'accept'
+set firewall ipv4 name VPN-ZTCORE rule 40 protocol 'tcp'
+set firewall ipv4 name VPN-ZTCORE rule 40 source group network-group 'DEVICES'
+set firewall ipv4 name VPN-ZTCORE rule 40 destination address '10.1.60.30'
+set firewall ipv4 name VPN-ZTCORE rule 40 destination port '49'
+
+# To the log server: network devices only
+set firewall ipv4 name VPN-MON default-action 'drop'
+set firewall ipv4 name VPN-MON default-log
+set firewall ipv4 name VPN-MON rule 10 description 'Logs of the other sites'
+set firewall ipv4 name VPN-MON rule 10 action 'accept'
+set firewall ipv4 name VPN-MON rule 10 protocol 'udp'
+set firewall ipv4 name VPN-MON rule 10 source group network-group 'DEVICES'
+set firewall ipv4 name VPN-MON rule 10 destination address '10.1.90.10'
+set firewall ipv4 name VPN-MON rule 10 destination port '514'
+
+# To the switch: SSH from the IT admins' VLAN only, then TACACS+ decides
+set firewall ipv4 name VPN-MGMT default-action 'drop'
+set firewall ipv4 name VPN-MGMT default-log
+set firewall ipv4 name VPN-MGMT rule 10 description 'IT admins to the switch'
+set firewall ipv4 name VPN-MGMT rule 10 action 'accept'
+set firewall ipv4 name VPN-MGMT rule 10 protocol 'tcp'
+set firewall ipv4 name VPN-MGMT rule 10 source address '10.2.15.0/24'
+set firewall ipv4 name VPN-MGMT rule 10 destination port '22'
+
+# No line for APPS: from the tunnels, the apps stay closed
+set firewall zone ZTCORE from VPN firewall name 'VPN-ZTCORE'
+set firewall zone MON from VPN firewall name 'VPN-MON'
+set firewall zone MGMT from VPN firewall name 'VPN-MGMT'
