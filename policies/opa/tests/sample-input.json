@@ -1,0 +1,80 @@
+{
+  "attributes": {
+    "destination": {
+      "address": {
+        "socketAddress": {
+          "address": "10.3.40.10",
+          "portValue": 443
+        }
+      },
+      "principal": "auth.campus.internal"
+    },
+    "metadataContext": {},
+    "request": {
+      "http": {
+        "headers": {
+          ":authority": "records.campus.internal",
+          ":method": "GET",
+          ":path": "/",
+          ":scheme": "https",
+          "accept-encoding": "identity",
+          "authorization": "Bearer <removed>",
+          "x-campus-user": "admin01",
+          "x-envoy-external-address": "10.3.40.15",
+          "x-forwarded-for": "10.3.40.15",
+          "x-forwarded-proto": "https",
+          "x-request-id": "d9d09348-5d8a-4235-9755-4f33b5d2e078"
+        },
+        "host": "records.campus.internal",
+        "id": "2738297982462305740",
+        "method": "GET",
+        "path": "/",
+        "protocol": "HTTP/1.1",
+        "scheme": "https"
+      },
+      "time": {
+        "nanos": 341736000,
+        "seconds": 1798150798
+      }
+    },
+    "routeMetadataContext": {},
+    "source": {
+      "address": {
+        "socketAddress": {
+          "address": "10.3.40.15",
+          "portValue": 59286
+        }
+      },
+      "principal": "urn:campus:device:ADMIN-PC-01"
+    }
+  },
+  "parsed_body": null,
+  "parsed_path": [
+    ""
+  ],
+  "parsed_query": {},
+  "source_principal": "urn:campus:device:ADMIN-PC-01",
+  "truncated_body": false,
+  "version": [
+    [
+      {
+        "type": "string",
+        "value": "encoding"
+      },
+      {
+        "type": "string",
+        "value": "protojson"
+      }
+    ],
+    [
+      {
+        "type": "string",
+        "value": "ext_authz"
+      },
+      {
+        "type": "string",
+        "value": "v3"
+      }
+    ]
+  ]
+}

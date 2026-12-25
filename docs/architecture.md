@@ -340,7 +340,7 @@ Envoy's filter chain: `oauth2` (browser login) → `jwt_authn` (token check) →
 > **Concept — Certificate Authority (CA):** an entity that signs certificates. Our *lab CA* signs one certificate per device; anything signed by it can be verified as "one of our devices".
 
 - **Agent** (Python, on the laptop and Linux endpoints) reports every 60 s over mTLS: firewall active, LUKS encryption, security agent running, pending updates, current IP.
-- **Collector** (FastAPI) takes the device ID **from the certificate, not the JSON**, so a device can't claim to be another. It pushes the facts to OPA and offers `register` / `revoke` / `flag` admin actions.
+- **Collector** (Python, standard library only) takes the device ID **from the certificate, not the JSON**, so a device can't claim to be another. It pushes the facts to OPA and offers `register` / `revoke` / `flag` admin actions.
 - **OPA computes freshness itself**, so a silent agent becomes "stale" automatically.
 - **Stated limitation:** posture is self-reported. Production systems use MDM/EDR and TPM hardware attestation.
 

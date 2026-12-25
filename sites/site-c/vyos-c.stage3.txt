@@ -1,0 +1,58 @@
+# VyOS-C, stage 3: what Site C may reach in the datacenter. Written for VyOS Stream 2026.11.
+# Load stages 1 and 2 first: the VPN zone comes from stage 2.
+# Paste after typing "configure". Then: compare, commit, save.
+# Addresses come from contracts/addressing-plan.yml. Rules come from docs/architecture.md, section 6.
+
+# Students, teachers and staff: Envoy, posture and DNS, nothing else
+set firewall ipv4 name USERS-VPN default-action 'drop'
+set firewall ipv4 name USERS-VPN default-log
+set firewall ipv4 name USERS-VPN rule 10 description 'Envoy, the only way to the apps'
+set firewall ipv4 name USERS-VPN rule 10 action 'accept'
+set firewall ipv4 name USERS-VPN rule 10 protocol 'tcp'
+set firewall ipv4 name USERS-VPN rule 10 destination address '10.1.60.10'
+set firewall ipv4 name USERS-VPN rule 10 destination port '443'
+set firewall ipv4 name USERS-VPN rule 20 description 'Device reports to the posture collector'
+set firewall ipv4 name USERS-VPN rule 20 action 'accept'
+set firewall ipv4 name USERS-VPN rule 20 protocol 'tcp'
+set firewall ipv4 name USERS-VPN rule 20 destination address '10.1.60.20'
+set firewall ipv4 name USERS-VPN rule 20 destination port '8443'
+set firewall ipv4 name USERS-VPN rule 30 description 'Campus names'
+set firewall ipv4 name USERS-VPN rule 30 action 'accept'
+set firewall ipv4 name USERS-VPN rule 30 protocol 'tcp_udp'
+set firewall ipv4 name USERS-VPN rule 30 destination address '10.1.60.53'
+set firewall ipv4 name USERS-VPN rule 30 destination port '53'
+
+# The switch and this router: TACACS+ and logs. Ping stays, to test the tunnel.
+set firewall ipv4 name DEVICES-VPN default-action 'drop'
+set firewall ipv4 name DEVICES-VPN default-log
+set firewall ipv4 name DEVICES-VPN rule 10 description 'TACACS+'
+set firewall ipv4 name DEVICES-VPN rule 10 action 'accept'
+set firewall ipv4 name DEVICES-VPN rule 10 protocol 'tcp'
+set firewall ipv4 name DEVICES-VPN rule 10 destination address '10.1.60.30'
+set firewall ipv4 name DEVICES-VPN rule 10 destination port '49'
+set firewall ipv4 name DEVICES-VPN rule 20 description 'Logs'
+set firewall ipv4 name DEVICES-VPN rule 20 action 'accept'
+set firewall ipv4 name DEVICES-VPN rule 20 protocol 'udp'
+set firewall ipv4 name DEVICES-VPN rule 20 destination address '10.1.90.10'
+set firewall ipv4 name DEVICES-VPN rule 20 destination port '514'
+set firewall ipv4 name DEVICES-VPN rule 30 action 'accept'
+set firewall ipv4 name DEVICES-VPN rule 30 protocol 'icmp'
+set firewall ipv4 name DEVICES-VPN rule 30 icmp type-name 'echo-request'
+set system syslog remote 10.1.90.10 facility all level 'info'
+
+# From the tunnels: IT admins to the switch by SSH, then TACACS+ decides
+set firewall ipv4 name VPN-MGMT default-action 'drop'
+set firewall ipv4 name VPN-MGMT default-log
+set firewall ipv4 name VPN-MGMT rule 10 description 'IT admins to the switch'
+set firewall ipv4 name VPN-MGMT rule 10 action 'accept'
+set firewall ipv4 name VPN-MGMT rule 10 protocol 'tcp'
+set firewall ipv4 name VPN-MGMT rule 10 source address '10.2.15.0/24'
+set firewall ipv4 name VPN-MGMT rule 10 destination port '22'
+
+# No line for GUESTS: guests never enter the tunnels
+set firewall zone VPN from STUDENTS firewall name 'USERS-VPN'
+set firewall zone VPN from FACULTY firewall name 'USERS-VPN'
+set firewall zone VPN from ADMIN firewall name 'USERS-VPN'
+set firewall zone VPN from MGMT firewall name 'DEVICES-VPN'
+set firewall zone VPN from LOCAL firewall name 'DEVICES-VPN'
+set firewall zone MGMT from VPN firewall name 'VPN-MGMT'
