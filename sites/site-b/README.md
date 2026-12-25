@@ -11,12 +11,30 @@
 | File | Use |
 |---|---|
 | `vyos-b.stage1.txt` | Router: VLANs, zones, default deny |
+| `vyos-b.stage2.example` | Router: IPsec tunnels, to load after stage 1 with the real keys |
+| `vyos-b.stage3.txt` | Router: what Site B may reach, to load after stage 2 |
+| `portal/` | Public portal in the DMZ: the page and the nginx config |
 | `sw-b.txt` | Cisco IOL L2 switch. **Not tested yet** |
 | `Site-B.unl` | EVE-NG lab: the router and three PCs |
 | `sw-b-bridge.sh` | Makes the lab's `sw-b` network act as the VLAN switch, until we have the IOL image |
-| `test-isolation.sh` | Tests the router without EVE-NG |
+| `test-isolation.sh` | Tests stage 1 without EVE-NG |
+| `test-access/` | Tests stage 3 and the portal without EVE-NG |
 
 Boot VyOS Stream 2026.11 with `eth0` on the WAN side and `eth1` as the trunk. Type `configure`, paste `vyos-b.stage1.txt`, then `commit` and `save`.
+
+Then load `vyos-b.stage2.example` with the real keys, and `vyos-b.stage3.txt`, the same way. If a commit prints `Commit failed`, don't save.
+
+**Portal**, on a Linux server with nginx at `10.2.80.10/24`, gateway `10.2.80.1`:
+
+1. Create the key and the request there. The key never leaves the server:
+
+   ```
+   sudo mkdir -p /etc/ssl/portal /var/www/portal && cd /etc/ssl/portal
+   sudo openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj "/CN=portal.campus.internal" -addext "subjectAltName=DNS:portal.campus.internal" -keyout portal.key -out portal.csr
+   ```
+
+2. Send only `portal.csr` to the owner of the CA, and put the `portal.crt` you get back in the same folder.
+3. Copy `portal/index.html` to `/var/www/portal/` and `portal/nginx.conf` to `/etc/nginx/conf.d/portal.conf`, then run `sudo nginx -t && sudo systemctl reload nginx`.
 
 ## Check
 
@@ -37,3 +55,21 @@ The lab file has `accel=tcg` because Frozedy's PC has no nested virtualization: 
 4. On `vyos-b`, run `sudo journalctl -k | grep zone_` to see the drops.
 
 Expected: each PC pings its own gateway, no PC reaches another VLAN, and every line says `PASS`. Evidence for scenario 9 is in [tests/evidence/scenario-09](../../tests/evidence/scenario-09/) (`site-b-*.png`).
+
+**Stage 3 and the portal**, tested on 26 December 2026 in VirtualBox with four VMs from the VyOS live ISO, and simple listeners in place of Site A's services:
+
+1. Create the VMs with these internal networks, one adapter each, in this order:
+
+   | VM | Adapters |
+   |---|---|
+   | `servers` | `ztc-a-wan`, `ztc-b-wan`, `ztc-a-core`, `ztc-a-apps`, `ztc-a-mon`, `ztc-a-mgmt` |
+   | `vyos-a` | `ztc-a-wan`, `ztc-a-core`, `ztc-a-apps`, `ztc-a-mon`, `ztc-a-mgmt` |
+   | `vyos-b` | `ztc-b-wan`, `ztc-b-trunk` |
+   | `clients` | `ztc-b-trunk`, promiscuous mode "Allow All" |
+
+2. Copy `test-access/listen.py` and `servers.sh` to `/tmp` on `servers`, and run `sudo bash /tmp/servers.sh`.
+3. Copy the other files of `test-access/`, `listen.py`, `portal/index.html` and `portal/nginx.conf` (as `portal.conf`) to `/tmp` on `clients`, and run `sudo bash /tmp/pcs.sh`.
+4. Load stages 1, 2 and 3 on both routers, with the same test key at both ends.
+5. On `clients`, run `sudo python3 /tmp/access.py`. Expected: `28 of 28 pass`. Before stage 3, it is 12.
+
+Evidence: [tests/evidence/site-b-access](../../tests/evidence/site-b-access/).
