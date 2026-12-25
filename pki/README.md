@@ -35,11 +35,11 @@ The `.p12` file is for the browser. The `.key` and `.p12` files go only on that 
 **A server.** Its owner creates the key and sends only the request (`.csr`). Read the request before signing, because every name in it is copied into the certificate:
 
 ```
-openssl req -in envoy.csr -noout -verify -subject -text | grep -E 'verify|subject|DNS|CA:'
+openssl req -in envoy.csr -noout -verify -subject -text | grep -E 'verify|subject|DNS|URI|CA:'
 openssl x509 -req -in envoy.csr -CA ca.crt -CAkey ca.key -copy_extensions copy -days 60 -out envoy.crt
 ```
 
-Sign only if the names are the ones in `contracts/addressing-plan.yml` and `CA:TRUE` does not appear.
+Sign only if the names are the ones in `contracts/addressing-plan.yml`, and neither `URI:` nor `CA:TRUE` appears. A `URI:urn:campus:device:...` in a server request would create a valid device identity.
 
 ## Devices
 
@@ -47,6 +47,7 @@ Sign only if the names are the ones in `contracts/addressing-plan.yml` and `CA:T
 |---|---|
 | `ADMIN-PC-01` | `admin01`'s own device |
 | `STU-PC-01` | Student scenarios, and scenario 14 (`admin01` on someone else's device) |
+| `IT-PC-01` | To issue if not done yet. `itadm01`'s own device: netmgmt refuses any other |
 
 ## Check
 
