@@ -41,14 +41,11 @@ docker compose run --rm --no-deps collector python3 devices.py register ADMIN-PC
 docker compose up -d
 ```
 
-`compose.yaml` starts its own OPA for tests. **On `zt-core`:**
+`compose.yaml` starts its own OPA for tests. **On `zt-core`**, the collector is already in `zt-core/docker-compose.yml` and uses the same two folders: follow [its steps](../zt-core/README.md).
 
-- Copy only the `collector` service, and set `OPA_URL` to the existing OPA.
-- Set `LISTEN=10.1.60.20`, the address in the contract. Add it to the VLAN 60 interface first (in netplan, so it survives a restart): Docker cannot publish on an address the machine does not have.
-- Do not publish OPA's port, and share its network only with Envoy and the collector. Anyone who reaches that port can rewrite the facts.
-- **Still to fix:** `zt-core/docker-compose.yml` puts OPA on the `core` network with Keycloak and PostgreSQL, so both can reach that port. Give OPA and the collector their own `internal` network (the collector also keeps a normal one, for its published port), and update OPA's address in `zt-core/envoy/envoy.yaml`.
-- **Still to add on the firewalls (F6):** TCP 8443 from the managed devices to `10.1.60.20`. Without it no report arrives, and sensitive applications answer 403.
-- Install in this order: collector, device registration, then the new OPA rules. With the rules first, everyone gets 403.
+OPA's port has no password, and anyone who reaches it can rewrite the facts. So OPA is alone on the internal network `policy`, which only the collector joins. Envoy reaches it from the host. Never publish that port.
+
+**Firewalls:** the managed devices need TCP 8443 to `10.1.60.20`. Without it no report arrives, and sensitive applications answer 403. Sites A and C allow it. **Still to add in Site B (F6).**
 
 ## Agent, on each PC that opens records, finance or netmgmt
 

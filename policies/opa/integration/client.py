@@ -4,7 +4,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 tokens = json.load(open("/t/tokens.json"))
-ENVOY = {"students": "10.3.20.10", "admin": "10.3.40.10", "itadmin": "10.2.15.10"}
+ENVOY = {"students": "10.3.20.10", "admin": "10.3.40.11", "itadmin": "10.2.15.10"}
 failed = 0
 
 

@@ -4,14 +4,14 @@ name: policy-test
 services:
   opa:
     image: openpolicyagent/opa:1.23.3-envoy
-    # The same lines as in the README, "Switch zt-core to these rules"
+    # The same lines as in zt-core/docker-compose.yml
     command: [run, --server, --addr=0.0.0.0:8181, --config-file=/config.yaml,
               /policy/campus.rego, /policy/mask.rego, /contracts/access-matrix.yml, /contracts/addressing-plan.yml]
     volumes:
       - ..:/policy:ro
       - ../../../contracts:/contracts:ro
       - ../../../zt-core/opa-dev/config.yaml:/config.yaml:ro
-    networks: {core: {ipv4_address: 10.77.0.20}}
+    networks: {policy: {ipv4_address: 10.78.0.20}}
   envoy:
     image: envoyproxy/envoy:v1.40.2
     user: "0:0"
@@ -19,9 +19,9 @@ services:
     command: [envoy, -c, /etc/envoy/envoy.yaml, --log-level, warn]
     volumes: ["${T}/envoy.yaml:/etc/envoy/envoy.yaml:ro", "${T}/envoy:/etc/campus:ro"]
     networks:
-      core:
+      policy:
       students: {ipv4_address: 10.3.20.10}
-      admin: {ipv4_address: 10.3.40.10}
+      admin: {ipv4_address: 10.3.40.11}
       itadmin: {ipv4_address: 10.2.15.10}
   apps:   # shares Envoy's 127.0.0.1, see prepare.py
     image: python:3.13-slim
@@ -33,7 +33,7 @@ services:
     build: ../../../posture/collector
     environment: {OPA_URL: "http://opa:8181"}
     volumes: ["${T}/collector:/certs:ro", "${T}/registry:/registry"]
-    networks: {core: , admin: {ipv4_address: 10.3.40.20}}
+    networks: {policy: , admin: {ipv4_address: 10.3.40.20}}
   client:
     image: python:3.13-slim
     command: [sleep, "300"]
@@ -43,7 +43,7 @@ services:
       admin: {ipv4_address: 10.3.40.15}
       itadmin: {ipv4_address: 10.2.15.15}
 networks:
-  core: {internal: true, ipam: {config: [{subnet: 10.77.0.0/24}]}}
+  policy: {internal: true, ipam: {config: [{subnet: 10.78.0.0/24}]}}
   students: {internal: true, ipam: {config: [{subnet: 10.3.20.0/24}]}}
   admin: {internal: true, ipam: {config: [{subnet: 10.3.40.0/24}]}}
   itadmin: {internal: true, ipam: {config: [{subnet: 10.2.15.0/24}]}}
