@@ -171,7 +171,7 @@ The NIST logical components, and what implements each one here:
 
 ### 5.1 WireGuard (on the physical PCs)
 
-- **Hub:** the home with a **public IPv4** and the **best upload**, which forwards one UDP port (51820). Not the 8 GB PC: its uplink is only ~2 Mbps. If every home is behind **CGNAT**, use a free-tier VPS as a relay hub; it only ever sees encrypted ESP.
+- **Hub:** Shino's laptop (8 GB). Its home has a **public IPv4**, and its router forwards one UDP port (51820). Two known limits: traffic between Sites A and B crosses its ~2 Mbps upload, and if the laptop is off, no site reaches another. If the hub fails, a free-tier VPS can replace it; it would only ever see encrypted ESP.
 - `AllowedIPs` contains only `10.200.0.0/24` and `172.16.0.0/16`. **Never add home LAN subnets.** All three homes probably use `192.168.1.0/24`.
 - One key pair per peer, so revoking a peer means deleting one `[Peer]` block. `PersistentKeepalive = 25` for NAT traversal.
 - PC firewall (nftables) forwards only IKE/ESP/ICMP between `wg0` and the lab bridge. Everything else is dropped.
@@ -523,7 +523,7 @@ Suricata (eve.json) ───────────┘            ├─ L1: r
 
 > **In one line:** measure the cost of each layer separately, then argue security from the scenario results and an honest list of limitations.
 
-**Network** (ping + `iperf3`, 30 runs each): PC↔PC over WireGuard → VyOS↔VyOS WAN → campus↔campus over IPsec+WireGuard. The difference between steps is the cost of each layer. Run throughput tests between the 24 GB and 16 GB PCs; the 8 GB home's ~2 Mbps upload makes Site C the "constrained annex".
+**Network** (ping + `iperf3`, 30 runs each): PC↔PC over WireGuard → VyOS↔VyOS WAN → campus↔campus over IPsec+WireGuard. The difference between steps is the cost of each layer. All traffic between sites crosses the hub's ~2 Mbps upload, so throughput between sites measures that link, not the cost of the tunnels. Compare the layers on latency.
 
 **Access latency** (`hey` / `curl -w`, p50/p95, ≥ 200 requests):
 1. Direct to app (test-only rule).
@@ -590,7 +590,7 @@ See the [README](../README.md) and [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## 17. Open questions for the team
 
-1. Who has a **public IPv4 (no CGNAT)** and the best **upload**? That person hosts the WireGuard hub; otherwise we use a VPS relay.
+1. ~~Who hosts the WireGuard hub?~~ **Decided on 26 December: Shino** (see 5.1).
 2. Which **hypervisor** does each peer use? VirtualBox is weak for nested EVE; prefer KVM or VMware.
 3. Do we have **IOL and VyOS images** for EVE? Without IOL, use Open vSwitch.
 4. **Report language:** French, to match the brief?
