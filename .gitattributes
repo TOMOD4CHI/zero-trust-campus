@@ -1,0 +1,2 @@
+# Linux refuses scripts with Windows line endings, so a checkout on Windows keeps LF
+* text=auto eol=lf

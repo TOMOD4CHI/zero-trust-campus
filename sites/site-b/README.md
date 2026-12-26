@@ -16,13 +16,25 @@
 | `portal/` | Public portal in the DMZ: the page and the nginx config |
 | `sw-b.txt` | Cisco IOL L2 switch. **Not tested yet** |
 | `Site-B.unl` | EVE-NG lab: the router and three PCs |
-| `sw-b-bridge.sh` | Makes the lab's `sw-b` network act as the VLAN switch, until we have the IOL image |
+| `sw-b-bridge.sh` | Makes the lab's `sw-b` network act as the VLAN switch, until we have the IOL image. It also plugs in the real PCs and the portal server |
 | `test-isolation.sh` | Tests stage 1 without EVE-NG |
 | `test-access/` | Tests stage 3 and the portal without EVE-NG |
 
 Boot VyOS Stream 2026.11 with `eth0` on the WAN side and `eth1` as the trunk. Type `configure`, paste `vyos-b.stage1.txt`, then `commit` and `save`.
 
 Then load `vyos-b.stage2.example` with the real keys, and `vyos-b.stage3.txt`, the same way. If a commit prints `Commit failed`, don't save.
+
+**A router that keeps its config, in EVE-NG:** the live ISO forgets everything at power-off. In VirtualBox, install VyOS on a disk, load the three stages and `save`. Then, on the EVE VM, `qemu-img convert -f vdi -O qcow2` that disk to `/opt/unetlab/addons/qemu/vyos-2026.11/virtioa.qcow2`, and wipe the node. VyOS also remembers the PCI slot of each card, and EVE-NG uses other slots than VirtualBox: before the first start, mount the disk with `qemu-nbd` and change `enp0s3` to `enp0s2`, then `enp0s8` to `enp0s3`, in `/config/interface-mapping.json` and `/etc/systemd/network/10-vyos-eth*.link`. Otherwise `eth1` never appears and the config does not load. **This disk holds the real IPsec keys: never share it.**
+
+**Real machines**, each in its own VirtualBox VM on Ubuntu 24.04, with one card on an internal network:
+
+| VM | Address | Internal network | EVE VM card | VLAN |
+|---|---|---|---|---|
+| Student PC, `STU-PC-01` | `10.2.20.10` | `ztc-b-vlan20` | 3 (`eth2`) | 20 |
+| IT admin PC, `IT-PC-01` | `10.2.15.10` | `ztc-b-vlan15` | 4 (`eth3`) | 15 |
+| Portal server | `10.2.80.10` | `ztc-b-vlan80` | 5 (`eth4`) | 80 |
+
+Set these three cards of the EVE VM to promiscuous mode "Allow All". `sw-b-bridge.sh` puts each one in its VLAN. Don't give the simulated `student` the same address as the real one.
 
 **Portal**, on a Linux server with nginx at `10.2.80.10/24`, gateway `10.2.80.1`:
 
