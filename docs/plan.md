@@ -17,7 +17,7 @@ The first schedule started on 17 December. This one starts on 22 December and as
 
 ## Decisions needed tonight
 
-1. **WireGuard hub:** who has a public IPv4 address and the best upload? Compare the router's WAN address with `curl ifconfig.me`. Not Shino's home, whose upload is about 2 Mbps.
+1. **WireGuard hub:** decided on 26 December, Shino. The home has a public IPv4 address. The cost is an upload of about 2 Mbps, shared by all traffic between sites.
 2. **Hypervisor:** what do Baha and Frozedy run EVE in, and is nested virtualization on?
 3. **Images:** everyone needs the same VyOS build. IOL L2 and L3 images are already in the course folder.
 4. **Report language:** French, like the brief?
