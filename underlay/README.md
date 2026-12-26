@@ -75,11 +75,13 @@ If the ping to the hub fails, compare the public keys first: WireGuard ignores a
 2. From Site B, `sudo ping -I 10.2.10.1 10.1.10.1` answers. Change the numbers for the other sites.
 3. On the path between the sites, `tcpdump` shows only ESP and UDP 500/4500, and no `10.x` address.
 
-**Tested on 26 December 2026**, on Shino's laptop: a real EVE-NG 6 VM as Site B's gateway, VyOS-B inside EVE-NG with the three stage files of the repo, a second VyOS as Site A, and the laptop as hub. 31 of 31 access checks pass ([screenshot](../tests/evidence/eve_ng_wireguard_setup/stage3_checks.png)), the gateway sees only ESP, and VyOS-B can't reach the home network. Installed with `setup.sh`, the gateway comes back by itself after a restart of the VM, and the checks pass again.
+**Tested on 26 December 2026**, on Shino's laptop: a real EVE-NG 6 VM as Site B's gateway, VyOS-B inside EVE-NG with the three stage files of the repo, an older lab router as Site A, and the laptop as hub. 31 of 31 access checks pass ([screenshot](../tests/evidence/eve_ng_wireguard_setup/stage3_checks.png)), the gateway sees only ESP, and VyOS-B can't reach the home network. Installed with `setup.sh`, the gateway comes back by itself after a restart of the VM, and the checks pass again.
+
+**Limit of this test:** the Site A lab router ran WireGuard inside VyOS, which this design forbids. So it proves the gateway of Site B only.
 
 The hub's files were tested in containers only, with real WireGuard.
 
-**Not tested yet:** `hub/` on the laptop, Baha's and Frozedy's PCs over the Internet, the real Envoy (a small web server played it), and Site C through the hub. The three-router IPsec test of 25 December is in [tests/evidence/f3-ipsec](../tests/evidence/f3-ipsec/).
+**Not tested yet:** the gateway of Site A with a real VyOS, `hub/` on the laptop, Baha's and Frozedy's PCs over the Internet, the real Envoy (a small web server played it), and Site C through the hub. The three-router IPsec test of 25 December is in [tests/evidence/f3-ipsec](../tests/evidence/f3-ipsec/).
 
 ## Why Windows does not carry the tunnel
 
