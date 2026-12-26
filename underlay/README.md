@@ -75,13 +75,24 @@ If the ping to the hub fails, compare the public keys first: WireGuard ignores a
 2. From Site B, `sudo ping -I 10.2.10.1 10.1.10.1` answers. Change the numbers for the other sites.
 3. On the path between the sites, `tcpdump` shows only ESP and UDP 500/4500, and no `10.x` address.
 
-**Tested on 26 December 2026**, on Shino's laptop: a real EVE-NG 6 VM as Site B's gateway, VyOS-B inside EVE-NG with the three stage files of the repo, an older lab router as Site A, and the laptop as hub. 31 of 31 access checks pass ([screenshot](../tests/evidence/eve_ng_wireguard_setup/stage3_checks.png)), the gateway sees only ESP, and VyOS-B can't reach the home network. Installed with `setup.sh`, the gateway comes back by itself after a restart of the VM, and the checks pass again.
+**Tested on 26 December 2026**, on Shino's laptop, with no WireGuard inside any VyOS:
 
-**Limit of this test:** the Site A lab router ran WireGuard inside VyOS, which this design forbids. So it proves the gateway of Site B only.
+| Part | In the test |
+|---|---|
+| Site A | VyOS-A with the three stage files of the repo, behind a gateway in a Linux network namespace |
+| Site B | VyOS-B with its three stage files, in a real EVE-NG 6 VM that is also its gateway |
+| Hub | The laptop, with the files of `hub/` |
 
-The hub's files were tested in containers only, with real WireGuard.
+| Check | Result |
+|---|---|
+| 31 access rules from the Site B networks | 31 of 31 pass |
+| A site opens SSH on the hub | Blocked |
+| VyOS-A pings the home network behind its gateway | 5 lost of 5 ([screenshot](../tests/evidence/eve_ng_wireguard_setup/no_home_net_leaks.png)), 0 packets captured on that side |
+| Restart of the EVE-NG VM | The gateway comes back by itself |
 
-**Not tested yet:** the gateway of Site A with a real VyOS, `hub/` on the laptop, Baha's and Frozedy's PCs over the Internet, the real Envoy (a small web server played it), and Site C through the hub. The three-router IPsec test of 25 December is in [tests/evidence/f3-ipsec](../tests/evidence/f3-ipsec/).
+The [screenshot of the 31 checks](../tests/evidence/eve_ng_wireguard_setup/stage3_checks.png) is from an earlier run of the same script, when the Site A lab router still had WireGuard inside. The run with both gateways gave the same result.
+
+**Not tested yet:** Baha's and Frozedy's PCs over the Internet, the real Envoy (a small web server played it), and Site C through the hub. The three-router IPsec test of 25 December is in [tests/evidence/f3-ipsec](../tests/evidence/f3-ipsec/).
 
 ## Why Windows does not carry the tunnel
 
