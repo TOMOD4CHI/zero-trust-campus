@@ -25,28 +25,3 @@ Both ends start the tunnel on purpose. With only one end starting it, a restart 
 3. On the path between the sites, `tcpdump` shows only ESP and UDP 500/4500, and no `10.x` address.
 
 Tested on 25 December 2026 with three VyOS 2026.11 routers in VirtualBox and a plain Linux router between them. **Not yet tested over the real WireGuard link.** Screenshots: [tests/evidence/f3-ipsec](../tests/evidence/f3-ipsec/).
-
-## Do not turn on Windows forwarding yet
-
-The routers only reach each other if Windows forwards packets between `wg0` and the network of VyOS. **Forwarding also lets the other PCs send packets into your home network**, even when it is off on your home network card.
-
-Tested on 26 December 2026 on Windows 11, with a temporary tunnel and a VM playing a teammate:
-
-| From the teammate | Result |
-|---|---|
-| Ping `10.200.0.2` and `172.16.2.1`, the hub | Replies |
-| Ping `192.168.1.254`, the home router | No reply, **but the packets leave through the home network card** |
-
-There is no reply only because the home router does not know the way back. A missing reply is not proof: capture on the home network card.
-
-```
-pktmon filter add -i 10.200.0.3
-pktmon start --capture --comp nics
-pktmon stop
-```
-
-`AllowedIPs` does not help here: it limits who may send, not where the packets go. We need a fix, tested the same way, before the real tunnel forwards anything.
-
-Not tested yet: a ping to VyOS-B itself, and a real teammate over the Internet.
-
-Evidence: [tests/evidence/f1-wireguard](../tests/evidence/f1-wireguard/).
