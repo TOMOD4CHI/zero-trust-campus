@@ -9,4 +9,12 @@ port vunl0_1_1; for v in 10 15 20 30 40 50 80; do bridge vlan add dev vunl0_1_1 
 while read -r p v; do port $p; bridge vlan add dev $p vid $v pvid untagged; done <<< "vunl0_2_0 20
 vunl0_3_0 50
 vunl0_4_0 40"
-bridge vlan show | grep -A7 vunl
+# Real machines, each in its own VM, come in through the EVE VM's cards 3 to 5
+while read -r p v; do
+  [ -d /sys/class/net/$p ] || continue
+  ip link set $p master $br up
+  port $p; bridge vlan add dev $p vid $v pvid untagged
+done <<< "eth2 20
+eth3 15
+eth4 80"
+bridge vlan show | grep -A7 -E 'vunl|^eth[2-4]'

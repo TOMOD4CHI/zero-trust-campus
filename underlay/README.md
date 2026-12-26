@@ -43,6 +43,12 @@ VyOS ── isolated network ── gateway ── NAT ── Internet ── hu
 
 The firewall loads before the tunnel. If it fails, the tunnel does not start. Never run `apt upgrade` on EVE-NG: it has its own kernel.
 
+**EVE-NG also upgrades itself:** Ubuntu's automatic updates are on by default. Turn them off before anything else:
+
+```
+systemctl disable --now unattended-upgrades apt-daily.timer apt-daily-upgrade.timer
+```
+
 **Hub**, on the laptop: forward UDP 51820 on the home router to the laptop, and open it on the laptop's firewall. Create `/etc/wireguard/wg0.key`, copy the two `hub/` files to `/etc/wireguard/`, name the config `wg0.conf` and put both public keys in it. Then start it like the gateways.
 
 **If the hub's public IP changes:** on both gateways, edit `Endpoint` in `/etc/wireguard/wg0.conf`, then `systemctl restart wg-quick@wg0`. The campus routers don't change.
