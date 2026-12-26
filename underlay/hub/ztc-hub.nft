@@ -1,0 +1,34 @@
+#!/usr/sbin/nft -f
+# Firewall of the hub: it passes ping and IPsec between the sites' routers, and nothing else.
+# wg0.conf loads this file before the tunnel starts.
+define ROUTERS = { 172.16.1.2, 172.16.2.2, 172.16.3.2 }
+define WG      = "wg0"
+define LAB     = "virbr-cwan"   # isolated network of VyOS-C
+
+table inet ztc_hub
+delete table inet ztc_hub
+table inet ztc_hub {
+  chain ipsec_only {
+    ct state established,related accept
+    icmp type echo-request accept
+    udp dport { 500, 4500 } accept
+    ip protocol esp accept
+    counter drop
+  }
+  # Packets that cross the laptop
+  chain forward {
+    type filter hook forward priority filter; policy accept;
+    iifname $WG oifname $WG ip saddr $ROUTERS ip daddr $ROUTERS jump ipsec_only
+    iifname $LAB oifname $WG ip saddr 172.16.3.2 ip daddr $ROUTERS jump ipsec_only
+    iifname $WG oifname $LAB ip saddr $ROUTERS ip daddr 172.16.3.2 jump ipsec_only
+    iifname { $WG, $LAB } counter drop    # nothing reaches the home network or the Internet
+    oifname { $WG, $LAB } counter drop    # nothing else enters
+  }
+  # Packets for the laptop itself: its services stay closed to the other sites
+  chain input {
+    type filter hook input priority filter; policy accept;
+    iifname { $WG, $LAB } ct state established,related accept
+    iifname { $WG, $LAB } icmp type echo-request accept
+    iifname { $WG, $LAB } counter drop
+  }
+}

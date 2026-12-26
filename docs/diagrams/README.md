@@ -12,7 +12,7 @@ The three sites, what each one runs and who owns it. ([source](architecture/01-o
 
 ### Two tunnels
 
-WireGuard joins the PCs. IPsec runs inside it and carries the campus traffic. A to B is shown; the other links work the same way. ([source](architecture/02-tunnels.mmd))
+WireGuard joins the sites' gateways through the hub. IPsec runs inside it, from router to router, and carries the campus traffic. A to B is shown; the other links work the same way. ([source](architecture/02-tunnels.mmd))
 
 ![Two tunnels](architecture/02-tunnels.png)
 

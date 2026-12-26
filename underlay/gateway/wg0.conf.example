@@ -1,0 +1,18 @@
+# Gateway of Site A or B, on its EVE-NG VM. setup.sh fills this in and writes /etc/wireguard/wg0.conf.
+# If the hub's public IP changes: edit Endpoint, then "systemctl restart wg-quick@wg0". The campus routers don't change.
+[Interface]
+Address = 10.200.0.SITE_NUMBER/24
+MTU = 1420
+# The firewall first: if it does not load, the tunnel does not start
+PreUp = nft -f /etc/wireguard/ztc-gateway.nft
+PostUp = wg set %i private-key /etc/wireguard/wg0.key
+# Take the address that VyOS uses as its next hop, then let packets cross, as the firewall permits
+PostUp = ip addr replace 172.16.SITE_NUMBER.1/24 dev LAB_CARD
+PostUp = sysctl -qw net.ipv4.ip_forward=1
+
+[Peer]
+# Hub: Shino's laptop
+PublicKey = HUB_PUBLIC_KEY
+Endpoint = HUB_ADDRESS:PORT
+AllowedIPs = 10.200.0.0/24, 172.16.0.0/16
+PersistentKeepalive = 25
