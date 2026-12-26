@@ -40,7 +40,7 @@ flowchart LR
 ```
 
 **Five things to remember**
-1. **WireGuard** connects our three physical PCs. It plays the role of "the Internet".
+1. **WireGuard** connects our three homes, through a gateway at each site. It plays the role of "the Internet".
 2. **IPsec** connects the three simulated campus sites over that "Internet". It is the faculty's own VPN.
 3. **VyOS firewalls** split each site into VLANs with default deny. This is coarse isolation only.
 4. **Keycloak authenticates, OPA decides, Envoy enforces.** This happens on every web request, using identity + device + context.
@@ -148,7 +148,7 @@ The NIST logical components, and what implements each one here:
 | Network | Purpose |
 |---|---|
 | `10.200.0.0/24` | WireGuard overlay between the 3 PCs |
-| `172.16.<site>.0/24` | Each site's "WAN": PC bridge `.1`, VyOS `eth0` `.2` |
+| `172.16.<site>.0/24` | Each site's "WAN": gateway `.1`, VyOS `eth0` `.2` |
 | `10.255.0.0/24` | IPsec tunnel interfaces (`/30` per tunnel) |
 
 **Key rule:** PCs and WireGuard only route `172.16.0.0/16`. Campus prefixes exist **only inside IPsec**. As a result, a PC on WireGuard **cannot reach any campus resource**, which closes a bypass path.
@@ -169,12 +169,14 @@ The NIST logical components, and what implements each one here:
 
 > **Concept — IPsec (IKEv2):** the standard enterprise VPN protocol suite. IKE negotiates keys; ESP encrypts packets. *Route-based* IPsec uses a virtual tunnel interface (**VTI**) that you route traffic into, like a normal link.
 
-### 5.1 WireGuard (on the physical PCs)
+### 5.1 WireGuard (on a gateway, outside the campus)
 
+- **Gateway:** the EVE-NG VM at Sites A and B, the laptop at Site C. The campus is isolated: no campus router has WireGuard or a card on a real network. Not on Windows either, because its forwarding opens the home network (see [underlay](../underlay/README.md)).
 - **Hub:** Shino's laptop (8 GB). Its home has a **public IPv4**, and its router forwards one UDP port (51820). Two known limits: traffic between Sites A and B crosses its ~2 Mbps upload, and if the laptop is off, no site reaches another. If the hub fails, a free-tier VPS can replace it; it would only ever see encrypted ESP.
 - `AllowedIPs` contains only `10.200.0.0/24` and `172.16.0.0/16`. **Never add home LAN subnets.** All three homes probably use `192.168.1.0/24`.
 - One key pair per peer, so revoking a peer means deleting one `[Peer]` block. `PersistentKeepalive = 25` for NAT traversal.
-- PC firewall (nftables) forwards only IKE/ESP/ICMP between `wg0` and the lab bridge. Everything else is dropped.
+- The gateway's firewall (nftables) forwards only IKE/ESP/ping between `wg0` and VyOS. Everything else is dropped. It loads before the tunnel, or the tunnel does not start.
+- Known limit: the gateway touches both sides, so its firewall is what keeps them apart.
 
 > **Concept — CGNAT:** carrier-grade NAT. The ISP shares one public IP among many homes, so you can't receive incoming connections. Check by comparing the router's WAN IP with `curl ifconfig.me`.
 
@@ -196,7 +198,7 @@ The NIST logical components, and what implements each one here:
 
 1. Save each PC's current `ip addr`, `ip route` and firewall rules. Screenshot the port-forward page.
 2. WireGuard with overlay IPs only. Check PC-to-PC ping.
-3. Add the PC firewall **before** adding any routes.
+3. Load the gateway's firewall **before** the tunnel (`wg0.conf` does it).
 4. Attach one EVE site; ping its VyOS from the other PCs.
 5. Bring up IPsec between two sites; check that `tcpdump wg0` shows ESP only. Then add the third site.
 6. Bridge the laptop into Site C last. Check that the home Internet route is unchanged (the campus DHCP gives **no default gateway**).
@@ -509,7 +511,7 @@ Suricata (eve.json) ───────────┘            ├─ L1: r
 | 14 | `admin01` on another user's device | 403 | OPA: owner |
 | 15 | Admin → finance from STUDENTS VLAN or at night | 403 | OPA: context |
 | 16 | Same user and device from Site B vs. Site C | same decision | location ≠ trust |
-| 17 | `tcpdump` on a PC's `wg0` | only IKE/ESP visible | confidentiality |
+| 17 | `tcpdump` on a gateway's `wg0` | only IKE/ESP visible | confidentiality |
 | 18 | IPsec SA down | no cleartext fallback | VyOS + tcpdump |
 | 19 | Student → another student's record | 403 | OPA: ownership |
 | 20 | `noc01` runs `configure` on a router | rejected | TACACS+ accounting |
@@ -523,7 +525,7 @@ Suricata (eve.json) ───────────┘            ├─ L1: r
 
 > **In one line:** measure the cost of each layer separately, then argue security from the scenario results and an honest list of limitations.
 
-**Network** (ping + `iperf3`, 30 runs each): PC↔PC over WireGuard → VyOS↔VyOS WAN → campus↔campus over IPsec+WireGuard. The difference between steps is the cost of each layer. All traffic between sites crosses the hub's ~2 Mbps upload, so throughput between sites measures that link, not the cost of the tunnels. Compare the layers on latency.
+**Network** (ping + `iperf3`, 30 runs each): gateway↔gateway over WireGuard → VyOS↔VyOS WAN → campus↔campus over IPsec+WireGuard. The difference between steps is the cost of each layer. All traffic between sites crosses the hub's ~2 Mbps upload, so throughput between sites measures that link, not the cost of the tunnels. Compare the layers on latency.
 
 **Access latency** (`hey` / `curl -w`, p50/p95, ≥ 200 requests):
 1. Direct to app (test-only rule).

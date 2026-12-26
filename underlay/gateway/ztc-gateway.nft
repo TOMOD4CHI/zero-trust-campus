@@ -1,0 +1,36 @@
+#!/usr/sbin/nft -f
+# Firewall of the site gateway (EVE-NG VM): the campus router on one side, WireGuard on the other, the home network behind.
+# setup.sh fills in VYOS and LAB. wg0.conf loads this file before the tunnel starts.
+define VYOS  = VYOS_ADDRESS
+define SITES = 172.16.0.0/16
+define LAB   = "LAB_CARD"  # isolated network of VyOS
+define WG    = "wg0"       # tunnel to the hub
+
+table inet ztc_gateway
+delete table inet ztc_gateway
+table inet ztc_gateway {
+  # What may pass between VyOS and the tunnel
+  chain ipsec_only {
+    ct state established,related accept
+    icmp type echo-request accept
+    udp dport { 500, 4500 } accept
+    ip protocol esp accept
+    counter drop
+  }
+  # Packets that cross the gateway
+  chain forward {
+    type filter hook forward priority filter; policy accept;
+    iifname $LAB oifname $LAB accept                                        # between EVE's own devices
+    iifname $LAB oifname $WG ip saddr $VYOS ip daddr $SITES jump ipsec_only
+    iifname $WG oifname $LAB ip saddr $SITES ip daddr $VYOS jump ipsec_only
+    iifname { $LAB, $WG } counter drop                                      # nothing else leaves: home, Internet
+    oifname { $LAB, $WG } counter drop                                      # nothing else enters
+  }
+  # Packets for the gateway itself: EVE's web page and SSH stay closed to the campus and the tunnel
+  chain input {
+    type filter hook input priority filter; policy accept;
+    iifname { $LAB, $WG } ct state established,related accept
+    iifname { $LAB, $WG } icmp type echo-request accept
+    iifname { $LAB, $WG } counter drop
+  }
+}
