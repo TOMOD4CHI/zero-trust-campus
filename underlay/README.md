@@ -45,6 +45,27 @@ The firewall loads before the tunnel. If it fails, the tunnel does not start. Ne
 
 **Hub**, on the laptop: forward UDP 51820 on the home router to the laptop, and open it on the laptop's firewall. Create `/etc/wireguard/wg0.key`, copy the two `hub/` files to `/etc/wireguard/`, name the config `wg0.conf` and put both public keys in it. Then start it like the gateways.
 
+**Site C on the hub:** its packets cross from `virbr-cwan`, the libvirt network of VyOS-C, to `wg0`. Two other firewalls of the laptop refuse that:
+
+1. firewalld, for packets going to VyOS-C (`172.16.3.2`):
+
+   ```
+   firewall-cmd --permanent --new-policy=hub-to-site-c
+   firewall-cmd --permanent --policy=hub-to-site-c --add-ingress-zone=dmz
+   firewall-cmd --permanent --policy=hub-to-site-c --add-egress-zone=libvirt
+   firewall-cmd --permanent --policy=hub-to-site-c --add-rich-rule='rule family="ipv4" source address="172.16.0.0/16" destination address="172.16.3.2" accept'
+   firewall-cmd --reload
+   ```
+
+2. libvirt, in both directions, because `campus-wan` is an isolated network. **These two lines are lost at every restart:**
+
+   ```
+   iptables -I FORWARD -i wg0 -o virbr-cwan -d 172.16.3.2 -j ACCEPT
+   iptables -I FORWARD -i virbr-cwan -o wg0 -s 172.16.3.2 -j ACCEPT
+   ```
+
+`ztc-hub.nft` still decides: only ping and IPsec pass.
+
 **If the hub's public IP changes:** on both gateways, edit `Endpoint` in `/etc/wireguard/wg0.conf`, then `systemctl restart wg-quick@wg0`. The campus routers don't change.
 
 **IPsec:** one file per site, `sites/site-<x>/vyos-<x>.stage2.example`. It goes on top of that site's stage 1.
@@ -82,6 +103,7 @@ If the ping to the hub fails, compare the public keys first: WireGuard ignores a
 | Site A | VyOS-A with the three stage files of the repo, behind a gateway in a Linux network namespace |
 | Site B | VyOS-B with its three stage files, in a real EVE-NG 6 VM that is also its gateway |
 | Hub | The laptop, with the files of `hub/` |
+| Site C | VyOS-C with its three stage files, in EVE-NG on the laptop. Tested with Site A only |
 
 | Check | Result |
 |---|---|
@@ -89,10 +111,12 @@ If the ping to the hub fails, compare the public keys first: WireGuard ignores a
 | A site opens SSH on the hub | Blocked |
 | VyOS-A pings the home network behind its gateway | 5 lost of 5 ([screenshot](../tests/evidence/eve_ng_wireguard_setup/no_home_net_leaks.png)), 0 packets captured on that side |
 | Restart of the EVE-NG VM | The gateway comes back by itself |
+| The laptop, staff PC of Site C (`10.3.40.10`), opens Envoy and the posture collector | Both answer, and a 300 kB page arrives whole ([screenshot](../tests/evidence/site-c-access/site_c_through_hub.png)) |
+| The same laptop tries an app directly, TACACS+, and SSH on `zt-core` | Three timeouts |
 
 The [screenshot of the 31 checks](../tests/evidence/eve_ng_wireguard_setup/stage3_checks.png) is from an earlier run of the same script, when the Site A lab router still had WireGuard inside. The run with both gateways gave the same result.
 
-**Not tested yet:** Baha's and Frozedy's PCs over the Internet, the real Envoy (a small web server played it), and Site C through the hub. The three-router IPsec test of 25 December is in [tests/evidence/f3-ipsec](../tests/evidence/f3-ipsec/).
+**Not tested yet:** Baha's and Frozedy's PCs over the Internet, the real Envoy and collector (a small web server played them), the tunnel between Sites B and C, and Site C after a restart of the laptop. The three-router IPsec test of 25 December is in [tests/evidence/f3-ipsec](../tests/evidence/f3-ipsec/).
 
 ## Why Windows does not carry the tunnel
 
