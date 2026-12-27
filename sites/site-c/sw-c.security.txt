@@ -1,0 +1,48 @@
+! sw-c, protections. Load sw-c.txt first. NOT TESTED YET on our IOL image: see docs/switch-security.md.
+! Paste one part at a time, after "enable" and "configure terminal". Save only when the PCs still work.
+
+! --- Part 1. VLAN hardening
+! Frames without a tag on the trunk fall into an empty VLAN. No port negotiates a trunk.
+vlan 999
+ name UNUSED
+ exit
+interface e0/0
+ switchport trunk native vlan 999
+ switchport nonegotiate
+interface range e0/1 - 3
+ switchport nonegotiate
+ exit
+
+! --- Part 2. Port security: one card per port, the first one seen
+! First check that "show mac address-table" gives ONE address on each of e0/1, e0/2 and e0/3.
+interface range e0/1 - 3
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ switchport port-security
+ exit
+
+! --- Part 3. DHCP snooping: nobody but the router's side may answer as a DHCP server
+interface e0/0
+ ip dhcp snooping trust
+ exit
+ip dhcp snooping vlan 10,20,30,40,50
+ip dhcp snooping
+
+! --- Part 4. ARP inspection: each PC may only claim its own address
+! Our addresses are typed by hand, so the switch cannot learn them from DHCP: we give it the list.
+! Replace the three *_MAC, in the form 0050.7966.6802
+arp access-list CAMPUS-PCS
+ permit ip host 10.3.20.10 mac host STUDENT_MAC
+ permit ip host 10.3.50.10 mac host GUEST_MAC
+ permit ip host 10.3.40.10 mac host LAPTOP_MAC
+ exit
+interface e0/0
+ ip arp inspection trust
+ exit
+ip arp inspection filter CAMPUS-PCS vlan 20,40,50 static
+! STOP. Continue only if "do show arp access-list" shows the three lines: without them, every PC is cut off.
+ip arp inspection vlan 20,40,50
+end
+
+! No login block-for: this switch has no address and no SSH, so nobody can guess a password from the network.

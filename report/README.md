@@ -39,6 +39,7 @@ Each one is marked `[TODO]` in the reports. Drafts are due on 28 December, the f
 | No section yet | Envoy, the five applications and the log server, part of R2 | Baha |
 | 6. TACACS+ | Server configuration and the commands each account may run | Frozedy, with Shino |
 | 6 | Log lines showing a command refused to `noc01` | Frozedy, with Baha: the switch is at Site A |
+| 2 | Switch protections: port security, VLAN hardening, `login block-for`, DHCP snooping, ARP inspection. **Only those proven on the real switch**, with the screenshot of the blocked attack. The others go in the limits. Facts: [switch security](../docs/switch-security.md) | Each for their site, Shino edits |
 | 7. Tests | Scenario 21: SSH from a student PC to a router | Frozedy |
 | 5.4 | A source for the encrypted work space on personal computers | Shino |
 | 8.1 | The measurements of table 17 | Shino, with both |

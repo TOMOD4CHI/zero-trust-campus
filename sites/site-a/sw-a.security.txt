@@ -1,0 +1,61 @@
+! Site A's switch, protections. Load switch.cfg.example first. NOT TESTED YET: see docs/switch-security.md.
+! Work from the console. Paste one part at a time, after "enable" and "configure terminal". Save only at the end.
+
+! --- Part 1. VLAN hardening
+vlan 999
+ name UNUSED
+ exit
+interface range ethernet0/1 - 3
+ switchport nonegotiate
+ exit
+! Only if nothing is plugged in ethernet0/0
+interface ethernet0/0
+ switchport mode access
+ switchport access vlan 999
+ switchport nonegotiate
+ shutdown
+ exit
+
+! --- Part 2. Port security: only the cards already there
+! A port sees the server AND VyOS-A, which share the same VMware network.
+! Count the addresses of each port with "show mac address-table", and put that number in place of HOW_MANY.
+interface range ethernet0/1 - 3
+ switchport port-security maximum HOW_MANY
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ switchport port-security
+ exit
+
+! --- Part 3. DHCP snooping: no server here is a DHCP server, so no port is trusted
+ip dhcp snooping vlan 60,70,90
+ip dhcp snooping
+
+! --- Part 4. ARP inspection
+! Replace the *_MAC, in the form 0050.7966.6802. VYOS_ETH1_MAC is VyOS-A's card on VMnet11, and so on.
+arp access-list CAMPUS-SERVERS
+ permit ip host 10.1.60.10 mac host ZTCORE_MAC
+ permit ip host 10.1.60.20 mac host ZTCORE_MAC
+ permit ip host 10.1.60.30 mac host ZTCORE_MAC
+ permit ip host 10.1.60.53 mac host ZTCORE_MAC
+ permit ip host 10.1.60.123 mac host ZTCORE_MAC
+ permit ip host 10.1.60.1 mac host VYOS_ETH1_MAC
+ permit ip host 10.1.70.10 mac host APPS_MAC
+ permit ip host 10.1.70.1 mac host VYOS_ETH2_MAC
+ permit ip host 10.1.90.10 mac host LOGS_MAC
+ permit ip host 10.1.90.1 mac host VYOS_ETH3_MAC
+ exit
+ip arp inspection filter CAMPUS-SERVERS vlan 60,70,90 static
+! STOP. Continue only if "do show arp access-list" shows the ten lines: without them, TACACS+ is cut off.
+ip arp inspection vlan 60,70,90
+
+! --- Part 5. Password guessing over SSH: 3 failures in 60 s close SSH for 120 s
+! The list stays allowed during that time. Without it, an attacker could lock us out by failing on purpose.
+! 10.2.15.0/24 = IT admins, Site B. 10.1.60.10 = zt-core.
+ip access-list standard ADMINS
+ permit 10.2.15.0 0.0.0.255
+ permit host 10.1.60.10
+ exit
+login block-for 120 attempts 3 within 60
+login quiet-mode access-class ADMINS
+login on-failure log
+end
