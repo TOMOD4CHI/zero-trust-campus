@@ -1,0 +1,434 @@
+\documentclass[a4paper,11pt]{article}
+\input{preamble}
+\usepackage[english]{babel}
+\newcommand{\tr}[2]{#2}
+\input{figures}
+\title{A Zero Trust architecture for a university campus\\[4pt]\large Design, implementation and validation}
+\author{\todo{authors' names}}
+\date{December 2026}
+\begin{document}
+\maketitle
+\tableofcontents
+\clearpage
+
+\section{A campus where the network grants no rights}\label{s:intro}
+\subsection{From trusted machine to verified request}
+
+A faculty wants to modernise a network shared by students, teachers, guests, administrative staff and administrators. Its applications are not all worth the same: an online course is far less sensitive than a student record or the accounts. Yet a conventional network mostly protects its entrance, then treats every machine inside as safe. One stolen password, or one infected PC plugged in somewhere, is then enough to move from machine to machine.
+
+The Zero Trust model removes that privilege. Each request is checked against the user's identity and role, the state of the device, and the conditions of the connection (place, time, strength of the login). We deployed this architecture on three simulated sites, then tried to prove that it refuses what it should refuse. The vocabulary comes from NIST SP 800-207~\cite{nist}, and Table~\ref{t:nist} shows which tool plays each part.
+
+\begin{tbl}{NIST model components and project tools}{t:nist}
+\begin{tabularx}{\linewidth}{P{4.6cm}P{3.6cm}L}\toprule
+NIST component & Role & In our project\\\midrule
+Policy Engine & Decides yes or no & OPA\\
+Policy Administrator & Opens and closes the session & Envoy and Keycloak\\
+Policy Enforcement Point & Blocks or lets through & Envoy for applications, VyOS for the network, TACACS+ for network devices\\
+Policy Information Point & Supplies the facts & Keycloak, the posture collector, the certificate authority, the time and the address\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\subsection{Three homes, three sites, four layers}
+
+The campus has three sites, one per group member, set up in three different homes (Figure~\ref{f:sites}). IPsec tunnels link each pair of routers and run inside WireGuard. Table~\ref{t:sites} lists what each site contains.
+
+\begin{figure}[htbp]\centering\resizebox{\linewidth}{!}{\figsites}
+\caption{The three campus sites and their gateways}\label{f:sites}\end{figure}
+
+\begin{tbl}{Role and contents of the three sites}{t:sites}
+\begin{tabularx}{\linewidth}{lP{3.6cm}L}\toprule
+Site & Role & Contents\\\midrule
+A & Data centre & Keycloak, Envoy, OPA, posture collector, TACACS+, campus DNS, five applications, log server\\
+B & Main campus & User networks, IT administrators, public portal\\
+C & Annex & User networks and a real staff laptop\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Four layers are stacked, and Table~\ref{t:couches} shows that only the last one authorises anybody. WireGuard plays the part of the Internet. No campus router runs it: it sits on an outside gateway, so that the simulated campus never touches a real home network. The site C gateway is also the hub. All traffic between sites therefore goes through it, encrypted by IPsec, and Section~\ref{s:perf} measures what this detour costs.
+
+\begin{tbl}{What each layer does, and what it does not do}{t:couches}
+\begin{tabularx}{\linewidth}{P{2.8cm}P{3.2cm}LP{3.3cm}}\toprule
+Layer & Tool & What it does & Limit\\\midrule
+Transport & WireGuard & Links our homes through a hub & Authorises nobody\\
+Campus VPN & IPsec & Encrypts traffic between sites & Authorises nobody\\
+Segmentation & VLANs and VyOS zones & Isolates groups, denies by default & Does not know the user\\
+Zero Trust access & Keycloak, OPA, Envoy, posture & Decides on every request & Depends on OPA (Section~\ref{s:menaces})\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\subsection{Requirements and shared contracts in Git}
+
+Table~\ref{t:cdc} matches each requirement with our answer and the section that supports it.
+
+\begin{tbl}{Answers to the requirements}{t:cdc}
+\begin{tabularx}{\linewidth}{P{5cm}Lc}\toprule
+Requirement & Answer & Section\\\midrule
+Central authentication, five types of user & Keycloak, one role per type of user; TACACS+ for network devices & \ref{s:keycloak}, \ref{s:tacacs}\\
+Strong authentication for sensitive resources & Password and one-time code for records, finance and network management & \ref{s:keycloak}\\
+Role-based access control & Access matrix read by OPA & \ref{s:opa}\\
+Identity, device state and context & One certificate per device, posture agent, zone and time & \ref{s:opa}, \ref{s:terminaux}\\
+Segmented and secured infrastructure & VLANs, default-deny firewall, IPsec & \ref{s:reseau}\\
+Tests and validation scenarios & 22 scenarios & \ref{s:tests}\\
+Performance and security analysis & Measurements, threats, failures and limits & \ref{s:cout}\\\bottomrule
+\end{tabularx}\end{tbl}
+
+The project lives in a private Git repository. Addresses and access rights are written once, in \code{addressing-plan.yml} and \code{access-matrix.yml}, and the OPA rules read those files directly, so there is no second copy to keep up to date. Every change went through a pull request containing the proof of its test, then through automated tests whose results are in Section~\ref{s:auto}.
+
+\section{VyOS segmentation and IPsec tunnels}\label{s:reseau}
+
+Each group of users has its own VLAN, and the VyOS firewall zones deny by default whatever crosses from one group to another. The routers of the three sites are joined by IPsec, encrypted with AES-256-GCM. Two pieces of evidence are already available in Section~\ref{s:preuves}: a guest stopped in front of the student network, and a capture in which no campus address can be read.
+
+\todo{addressing plan and list of VLANs at each site}
+
+\todo{excerpt of the VyOS zone configuration, with the default-deny rule}
+
+\todo{IPsec tunnel parameters and WireGuard gateway configuration}
+
+\section{Accounts and second factor in Keycloak}\label{s:keycloak}
+
+Keycloak holds one role per type of user, with at least one test account for each. A password is enough for courses, whereas records, finance and network management also require a one-time code. An account is locked temporarily after 5 failures, and a token already issued stays valid for at most 3 minutes. A trial with a real Keycloak gave 13 correct cases out of 13.
+
+\todo{configuration of the realm and of the \code{campus-std} and \code{campus-high} clients}
+
+\todo{contents of a token: role, login level, student number}
+
+\todo{details of the 13 cases, and result of scenario 11, disabled account}
+
+\section{The access decision in OPA}\label{s:opa}
+\subsection{From Envoy to OPA, on every request}
+
+A request to a protected application always follows the same path:
+\begin{enumerate}
+\item The browser sends the request to Envoy, with the device certificate.
+\item Envoy checks that this certificate comes from our authority, then checks the signature and date of the user's token.
+\item Envoy describes the request to OPA and waits for its answer.
+\item OPA compares this description with the facts it holds, then answers yes, or no with the reasons.
+\item Envoy forwards the request to the application or returns a 403 page.
+\end{enumerate}
+
+Figure~\ref{f:opa} details step 4. Because the check is made on every request, a device that becomes unsafe during a session loses its access at the next click, which scenario 8 in Table~\ref{t:scenarios} verifies.
+
+\begin{figure}[htbp]\centering\figopa
+\caption{The checks made by OPA}\label{f:opa}\end{figure}
+
+\subsection{The access matrix, outside the code}
+
+The rights are kept in a file that can be reviewed without knowing how to program. Listing~\ref{l:yaml} shows the entry for finance, the strictest one. The file \code{campus.rego}, written in OPA's language, Rego, only knows how to check a role, a zone or a time. Changing a right means editing one line of the matrix.
+
+\begin{excerpt}
+\caption{Finance rights in \texttt{access-matrix.yml}}\label{l:yaml}
+\begin{verbatim}
+finance:  {client: campus-high, roles: [ADMIN_STAFF], level: 2,
+           device: compliant, zones: [ADMIN], hours: ["07:00", "20:00"]}
+\end{verbatim}
+\end{excerpt}
+
+Table~\ref{t:matrice} summarises the matrix. A device is \emph{registered} when its certificate is known and neither revoked nor flagged. It is \emph{compliant} if it also belongs to this user, is healthy, and sent its last report less than 5 minutes ago. A student can therefore read courses from a machine that is merely known, while finance demands every condition at once. Guests only reach the public portal.
+
+\begin{tbl}{Access conditions for each application}{t:matrice}
+\begin{tabularx}{\linewidth}{P{2.7cm}P{2.7cm}P{2.7cm}P{2cm}L}\toprule
+Application & Role & Login & Device & Context\\\midrule
+Courses (LMS) & Student, teacher & Password & Registered & None\\
+Teacher resources & Teacher & Password & Registered & None\\
+Records & Administrative staff & Password and code & Compliant & None\\
+Records & Student & Password and code & Registered & Own record, read-only\\
+Finance & Administrative staff & Password and code & Compliant & Staff zone, 07:00 to 20:00\\
+Network management & IT administrator & Password and code & Compliant & Administrator zone\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\subsection{Denying when data is missing}
+
+In Rego, a missing value is not false but undefined, and a rule that reads it directly does not apply~\cite{opa}. That is the trap: a denial rule written the natural way stays silent when the field is absent. Table~\ref{t:revoked} compares the two ways of writing it for a device whose \code{revoked} field has disappeared.
+
+\begin{tbl}{Effect of a missing \code{revoked} field, by form of the rule}{t:revoked}
+\begin{tabular}{ll}\toprule
+Form & Result\\\midrule
+Deny if \code{revoked} is true & Accepted, which is a flaw\\
+Deny unless \code{revoked} is exactly false & Denied\\\bottomrule
+\end{tabular}\end{tbl}
+
+We use the second form everywhere, as in Listing~\ref{l:rego}. An empty request, a missing field or lost data therefore leads to a denial.
+
+\begin{excerpt}
+\caption{Device check in \texttt{campus.rego}}\label{l:rego}
+\begin{verbatim}
+default allow := false
+
+device_problems(rule) := found if {
+    device
+    found := ({"revoked" | not device.revoked == false}
+        | {"flagged" | not device.flagged == false}) | compliance_problems(rule)
+} else := {"device"}
+\end{verbatim}
+\end{excerpt}
+
+The matrix raises the same problem. Writing \code{zone} instead of \code{zones} would remove the restriction without any message, so the rules reject every unknown field. As for an OPA failure, Envoy waits one second at most before refusing; scenario 13 confirms that everything then returns 403.
+
+\subsection{Denial reasons and blocked bypasses}
+
+OPA does not stop at the first problem. It returns every applicable reason from Table~\ref{t:raisons}, on the 403 page and in the logs. The tests benefit from this, since they check the exact reason and cannot mistake some other error for an intended denial.
+
+\begin{tbl}{Denial reasons returned by OPA}{t:raisons}
+\begin{tabularx}{\linewidth}{P{5.2cm}L}\toprule
+Reason & Meaning\\\midrule
+\code{role} & This role has no access to the application\\
+\code{level} & The second factor is missing\\
+\code{device} & No certificate, or unknown device\\
+\code{revoked}, \code{flagged} & Device blocked by an administrator\\
+\code{owner} & The device belongs to someone else\\
+\code{posture}, \code{stale} & Unhealthy device, or report too old\\
+\code{zone}, \code{hours} & Wrong network, or outside permitted hours\\
+\code{method}, \code{ownership} & Writing forbidden, or another student's record\\
+\code{token}, \code{resource}, \code{policy} & Unreadable token, unknown application, error in the matrix\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Two bypasses needed particular care. For a student record, OPA compares the full path with the number in the signed token, because \code{/students/S0011} also starts with \code{/students/S001} and a comparison of the beginning would have been enough to open someone else's record. The path \code{/students/S001/../S002} is refused as well. The zone is derived from the address: \code{10.3.40.10} means site C and VLAN 40, hence the staff zone, and OPA checks that this VLAN really exists at that site. A zone never grants access on its own.
+
+\subsection{OPA against the alternatives}
+
+Table~\ref{t:opa} lists the solutions we rejected. OPA has a cost too: one more language to learn, and a service on which everything depends. If it stops, nobody gets in. We chose security over availability.
+
+\begin{tbl}{Solutions rejected in favour of OPA}{t:opa}
+\begin{tabularx}{\linewidth}{P{5cm}L}\toprule
+Solution & Reason for rejection\\\midrule
+Rules in each application & Five copies to keep identical; a single oversight opens a door\\
+Keycloak alone & Decides at login: a device that becomes unsafe afterwards would keep its access\\
+RADIUS or 802.1X & One decision for the whole network, not one per application\\
+Rules in Envoy & Enough for roles, poorly suited to device health or ownership\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\section{Device identity and posture}\label{s:terminaux}
+\subsection{One certificate per device}
+
+A password and a code say who is connecting, but nothing about the PC being used. An IP address, a MAC address or a name can be changed with one command. Each device therefore receives a certificate signed by an authority we created, \emph{Campus CA}. During the connection it proves that it holds the matching private key, which is the client authentication provided by TLS~\cite{tls}. Copying the certificate alone is useless, since it is public. Table~\ref{t:cert} gives our implementation choices.
+
+\begin{tbl}{Choices made for device certificates}{t:cert}
+\begin{tabularx}{\linewidth}{P{6.4cm}L}\toprule
+Choice & Reason\\\midrule
+Name \code{urn:campus:device:ADMIN-PC-01} & No confusion with a server, which has a DNS-type name\\
+ECDSA P-256 keys & Good security, with small and fast signatures\\
+Validity of 60 days & A forgotten certificate expires by itself\\
+Authority key kept off the server & An attacked server cannot be used to create fake devices\\\bottomrule
+\end{tabularx}\end{tbl}
+
+The certificate only says which device this is. Its owner, and whether it has been revoked, are recorded in a register kept by the administrator.
+
+\subsection{Four facts every 30 seconds}
+
+A small program on the PC, the agent, checks the four facts in Table~\ref{t:faits} every 30 seconds. A fact is ``false'' as soon as its check fails or cannot answer. The agent sends these values to the collector at site A, which updates OPA every 2 seconds (Figure~\ref{f:posture}). The collector decides nothing: all the rules stay in OPA.
+
+\begin{figure}[htbp]\centering\resizebox{\linewidth}{!}{\figposture}
+\caption{Path of a posture report, from agent to decision}\label{f:posture}\end{figure}
+
+\begin{tbl}{The four health facts measured by the agent}{t:faits}
+\begin{tabularx}{\linewidth}{P{5.2cm}L}\toprule
+Fact & True if\\\midrule
+\code{firewall\_enabled} & The \code{firewalld} firewall is running\\
+\code{disk\_encrypted} & The space reserved for campus data is encrypted with LUKS\\
+\code{security\_agent\_running} & \code{auditd}, which records sensitive events, is running\\
+\code{updates\_ok} & No security update is pending, according to lists less than a week old\\\bottomrule
+\end{tabularx}\end{tbl}
+
+The agent runs under a non-administrator account, cannot see personal files and accepts no connections. The collector is in a read-only container. A flaw in either would give an attacker little.
+
+Existing products could have done this job. Wazuh and osquery are far more complete, but heavy for a PC with 8~GB of memory. Microsoft Intune and its equivalents are paid, cloud-hosted, and hide what we have to explain. We also ruled out a server that would log in to each PC: it would need a powerful account everywhere and, once stolen, that account would open every machine.
+
+\subsection{What the device cannot forge}
+
+We trust the device as little as possible. Table~\ref{t:confiance} gives the source of each piece of information and the attack this prevents. A report containing an extra field, such as \code{owner}, is rejected as a whole.
+
+\begin{tbl}{Source of each piece of information and attack prevented}{t:confiance}
+\begin{tabularx}{\linewidth}{P{4cm}P{4.6cm}L}\toprule
+Information & Source & Attack prevented\\\midrule
+Device name & Its certificate & Posing as another device\\
+Report date & The collector's clock & Passing off an old report as recent\\
+Owner, revocation & The administrator's register & Claiming a device, cancelling its revocation\\
+Four health facts & The device & None (Section~\ref{s:limites})\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Silence also counts as a problem. If the agent stops, OPA sees that the last report is more than 5 minutes old and refuses with the reason \code{stale}.
+
+\subsection{A 2 GB encrypted space on a personal PC}
+
+The site C laptop is a real personal computer whose disk is not encrypted. Reinstalling it a few days before the deadline was too risky. Instead, we created a 2~GB encrypted space, opened with a passphrase, which holds the device key and the files of the browser reserved for the campus. Some companies treat personal computers the same way, protecting only the professional part \todo{source}. The rest of the disk is not covered, and \code{disk\_encrypted} speaks only for this space.
+
+\subsection{Firewall shutdown detected in 3 seconds}\label{s:coupure}
+
+On 25 December 2026 we switched the firewall of the real PC off, then on again. Listing~\ref{l:journal} shows that the agent reported the shutdown 3 seconds later, and the recovery after 26 seconds.
+
+\begin{excerpt}
+\caption{Logs of the site C PC, 25 December 2026}\label{l:journal}
+\begin{verbatim}
+20:45:20  systemd : Stopped firewalld.service
+20:45:23  agent   : "unhealthy": ["firewall_enabled"], "result": "accepted"
+20:45:57  systemd : Started firewalld.service
+20:46:23  agent   : "unhealthy": [], "result": "accepted"
+\end{verbatim}
+\end{excerpt}
+
+The gap between the two delays depends on where the change falls in the 30-second cycle. Including the OPA update, we estimate the normal worst case at about 35 seconds. Table~\ref{t:posture} adds two more trials.
+
+\begin{tbl}{Posture trials, unit tests excluded}{t:posture}
+\begin{tabularx}{\linewidth}{LP{5.5cm}}\toprule
+Trial & Result\\\midrule
+Firewall switched off on the real PC & Report accepted 3 s later\\
+Firewall switched back on, real PC & Report accepted 26 s later\\
+Encrypted space locked, in a virtual machine & Reported after 20 s\\
+First report to the real collector, through IPsec (27 December) & Accepted, no negative fact\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\section{Device administration with TACACS+}\label{s:tacacs}
+
+Network devices do not sit behind Envoy. Their commands are authorised by TACACS+ and logged with the administrator's name. Two accounts were used in the trials: \code{noc01} is refused configuration access on the site A switch, simulated in EVE-NG (scenario 20), and \code{itadm01} can change a configuration in the lab (scenario 22). These trials also revealed that \code{noc01} could read secrets, a fault that was fixed and is described in Section~\ref{s:erreurs}.
+
+\todo{TACACS+ server configuration and list of commands allowed to each account}
+
+\todo{log excerpt showing a command refused to \code{noc01}}
+
+\section{Proving the denials}\label{s:tests}
+\subsection{Automated tests and 20 broken rules}\label{s:auto}
+
+A service that is down refuses requests too. For each scenario we therefore look for two proofs: what the user sees, and the reason recorded in a log or on the 403 page. GitHub reruns the tests in Table~\ref{t:auto} on every change.
+
+\begin{tbl}{Automated tests, last run on 27 December 2026}{t:auto}
+\begin{tabularx}{\linewidth}{Lc}\toprule
+Test & Passed\\\midrule
+OPA rules, with the real rights and address files & 35 of 35\\
+Envoy, OPA and collector together: access, denials, fake token, fake certificate & 22 of 22\\
+Collector with OPA: restarts, revocation, recovery & 11 of 11\\
+Collector alone: identity, fake reports, invalid input & 18 of 18\\
+Agent alone & 23 of 23\\\bottomrule
+\end{tabularx}\end{tbl}
+
+In the combined test only the Keycloak login is replaced, with the test signing its own tokens. We still had to know whether these tests really catch a mistake. We broke the rules on purpose, in 20 different ways, and a test failed every time.
+
+\subsection{The 22 scenarios and their level of proof}
+
+The scenarios in Table~\ref{t:scenarios} do not all carry the same weight. ``Real'' means a trial on the sites' own equipment, in its final configuration or close to it. ``Lab'' uses the project files on test machines or containers. ``Rule'' means that only the OPA rule was tested, with a chosen clock and chosen data.
+
+\begin{tbl}{Status of the 22 scenarios on 27 December 2026}{t:scenarios}
+\begin{tabularx}{\linewidth}{rLP{4.7cm}l}\toprule
+No. & Scenario & Expected result & Level\\\midrule
+1 & A student opens the LMS & 200 & Lab\\
+2 & A student opens finance & 403 \code{role} & Lab\\
+3 & Staff without a second factor & 403 \code{level} & Lab\\
+4 & Staff, all conditions met & 200 & Lab\\
+5 & No certificate, or unknown device & 403 \code{device} & Lab\\
+6 & Device firewall off & 403 \code{posture} & Lab\\
+7 & Agent stopped for more than 5 minutes & 403 \code{stale} & Rule\\
+8 & Firewall switched off during the session & 403 at the next click & Lab\\
+9 & A guest targets the student network & Blocked, logged & Real\\
+10 & Direct access to an application, without Envoy & Blocked & Real\\
+11 & Account disabled in Keycloak & Denied within 3 minutes & [TODO]\\
+12 & Revoked device & 403 \code{revoked} & Lab\\
+13 & OPA stopped & 403 everywhere & Lab\\
+14 & Staff on someone else's PC & 403 \code{owner} & Lab\\
+15 & Finance from another network, or at night & 403 \code{zone}, \code{hours} & Lab\\
+16 & Same user, same PC, sites B and C & Same decision & Rule\\
+17 & Listening on the link between sites & Encrypted traffic only & Real\\
+18 & IPsec tunnel cut & Nothing passes in clear & Lab\\
+19 & A student reads another's record & 403 \code{ownership} & Lab\\
+20 & \code{noc01} tries to configure a device & Denied, logged & Real\\
+21 & A student tries SSH to a router & Blocked, logged & [TODO]\\
+22 & \code{itadm01} changes a configuration & Accepted, logged & Lab\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Four scenarios were run in real conditions, fourteen in the lab and two at rule level. Two remain to be done. For number 21, a student's SSH to the switches of sites A and B is already blocked in the lab; the trial against the router is missing.
+
+\subsection{Three proofs captured on the sites}\label{s:preuves}
+
+For scenario 9, guest \code{10.3.50.10} pings student \code{10.3.20.10} at site C. The ping times out, and the router logs each packet dropped by the default rule of the student zone (Figure~\ref{f:vyos}).
+
+\begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{img/journal-vyos.png}
+\caption{VyOS-C log: the guest's packets are dropped}\label{f:vyos}\end{figure}
+
+On 27 December the tunnels were up between the real sites, over the Internet. We listened on the gateway's WireGuard interface during pings from site B to sites A and C (scenario 17). Figure~\ref{f:tunnels} counts 47 ESP packets, 3 IKE packets and no readable campus address.
+
+\begin{figure}[htbp]\centering\includegraphics[width=.88\linewidth]{img/tunnels.png}
+\caption{Tunnels up and traffic encrypted, seen from site B}\label{f:tunnels}\end{figure}
+
+Scenario 10 checks that Envoy cannot be avoided. From the student PC at site B, \code{lms.campus.internal} leads to the login page with a valid certificate, whereas the application's direct address, \code{10.1.70.10:8001}, does not answer (Figure~\ref{f:envoy}). On the same day, from site C, the 11 ports tested towards site A were open or closed as planned.
+
+\begin{figure}[htbp]\centering\includegraphics[width=.88\linewidth]{img/envoy.png}
+\caption{Login page through Envoy, then failed direct access}\label{f:envoy}\end{figure}
+
+\subsection{Four errors exposed by the tests}\label{s:erreurs}
+
+Table~\ref{t:erreurs} gathers the faults found while testing. The second was in our own test and not in the network, which taught us to look for the cause before touching the configuration. The third had slipped past the unit tests and only appeared on a real system.
+
+\begin{tbl}{Errors found and fixes}{t:erreurs}
+\begin{tabularx}{\linewidth}{P{5cm}LP{4.2cm}}\toprule
+Error & How it was found & Fix\\\midrule
+\code{noc01} could read secrets with \code{show derived-config} & Trying commands close to the forbidden ones & Command refused\\
+A 300 kB page stopped at 65 kB & Three complete downloads with another tool & Test corrected, then 31 checks out of 31\\
+The agent reported the firewall as off while it was running & Trial on a real system & Fixed account instead of a temporary one\\
+Site C could not reach site A despite the tunnel & Reading the firewall log & Rules of the last step reloaded\\\bottomrule
+\end{tabularx}\end{tbl}
+
+In the last two cases the error closed access instead of opening it, as expected from a default denial. The first is more serious, because it exposed secrets.
+
+\section{Cost and limits of the prototype}\label{s:cout}
+\subsection{0.6 ms to decide, 94 ms between B and A}\label{s:perf}
+
+The three sites use ordinary Internet connections and virtualised equipment. All traffic between them goes through the site C PC, a laptop with 8~GB of memory (Intel Core i5-1135G7) and an upload rate of about 2~Mbit/s. On such a link, throughput depends mostly on the home connection, so we compare the delays in Table~\ref{t:mesures}. They describe our prototype and cannot be carried over to a real campus.
+
+\begin{tbl}{First delay measurements}{t:mesures}
+\begin{tabularx}{\linewidth}{LP{4.6cm}P{3.6cm}}\toprule
+Measurement & Result & Sample\\\midrule
+Round trip from C to A, inside IPsec & 49 ms on average (43 to 75) & A few trials\\
+Round trip from B to C, inside IPsec & 43 ms on average (38 to 47) & 3 pings\\
+Round trip from B to A, inside IPsec & 94 ms on average (86 to 106) & 3 pings\\
+First Envoy response, from site C, over HTTPS & 190 to 290 ms & 6 names\\
+OPA decision time & 0.6 ms (median) & 18 decisions, in the lab\\\bottomrule
+\end{tabularx}\end{tbl}
+
+An OPA decision takes less than a millisecond, against more than forty for a round trip between two sites. The real price is the position of the hub. Between B and A, each packet crosses two Internet connections: the 43~ms from B to C and the 49~ms from C to A add up to 92~ms, very close to the 94~ms measured.
+
+These samples are still too small to settle the matter. Table~\ref{t:p95} plans longer series, in which the difference between two rows will give the cost of a layer. The p50 is the median, and the p95 is the time that 95\% of requests do not exceed.
+
+\begin{tbl}{Measurements to complete}{t:p95}
+\begin{tabularx}{\linewidth}{Lccc}\toprule
+Measurement & Repetitions & p50 & p95\\\midrule
+WireGuard alone, gateway to gateway & 30 & [TODO] & [TODO]\\
+Router to router, outside IPsec & 30 & [TODO] & [TODO]\\
+Network to network, inside IPsec & 30 & [TODO] & [TODO]\\
+Application without Envoy (test rule) & 200 & [TODO] & [TODO]\\
+Application through Envoy, with token and OPA & 200 & [TODO] & [TODO]\\
+Request denied by OPA & 200 & [TODO] & [TODO]\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\subsection{STRIDE threats and failures}\label{s:menaces}
+
+We went through the six threat families of STRIDE~\cite{stride}. Table~\ref{t:stride} gives an example and a protection for each. Denial of service is the least well covered: account lockout only stops password guessing.
+
+\begin{tbl}{Threats studied and protections}{t:stride}
+\begin{tabularx}{\linewidth}{P{3.5cm}P{4.4cm}L}\toprule
+Threat & Example & Protection\\\midrule
+Spoofing & Stolen password & Second factor and device certificate for sensitive resources\\
+Tampering & Modified token or report & Signature checked by Envoy; mutual TLS and strict fields in the collector\\
+Repudiation & ``It wasn't me'' & OPA decisions and TACACS+ commands logged with the name\\
+Information disclosure & Listening between two sites & IPsec AES-256-GCM; tokens removed from logs\\
+Denial of service & Repeated password attempts & Account locked temporarily after 5 failures; limited protection otherwise\\
+Elevation of privilege & A student targets finance & Role, owner, zone and default denial\\\bottomrule
+\end{tabularx}\end{tbl}
+
+The failures in Table~\ref{t:pannes} cut access without opening it, with one reservation about the collector: while it is down, a new revocation does not reach OPA, and courses stay open to the device concerned.
+
+\begin{tbl}{Effect of the failure of each component}{t:pannes}
+\begin{tabularx}{\linewidth}{P{3cm}L}\toprule
+Failure & Effect\\\midrule
+OPA & Everything is denied\\
+Collector & Sensitive applications close after 5 minutes; courses stay open\\
+Keycloak & No new logins; tokens already issued last 3 minutes\\
+IPsec tunnel & The site is cut off, and nothing passes in clear\\
+Hub PC & The sites can no longer communicate\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\subsection{The device still judges its own health}\label{s:limites}
+
+Several limits come from the size of the prototype. Keycloak, OPA, Envoy and the hub each exist in a single copy and, for want of a fourth machine, the hub is also the staff PC of site C. Extra copies of Keycloak and OPA would soften the failures in Table~\ref{t:pannes}. The 403 page displays the reason for the denial, which helps the demonstration, but a real site would tell an attacker less.
+
+Others concern secrets and how long they last. The IPsec tunnels use shared keys, where certificates would be preferable. TACACS+ hides its exchanges with an old method based on MD5~\cite{tacacs}; between sites IPsec protects it, and a version over TLS~1.3 is now standardised~\cite{tacacstls}. Revoking an account can take up to 3 minutes, until its token expires, whereas revoking a device takes about 2 seconds.
+
+The main weakness is in the last row of Table~\ref{t:confiance}. The name, date and owner come from sources the device does not control, but the four health facts come from the device itself. An attacker with administrator rights on the PC can therefore send a false report, and OPA will accept it. A TPM chip and remote attestation would address this; without them, posture detects a badly maintained machine, not one that an attacker controls.
+
+\FloatBarrier
+\input{bib}
+\end{document}

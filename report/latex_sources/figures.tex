@@ -1,0 +1,46 @@
+\tikzset{bx/.style={draw,align=center,font=\scriptsize,inner sep=3pt},
+ fr/.style={draw,inner sep=6pt},ar/.style={-{Stealth[length=2mm]}}}
+\newcommand{\figsites}{\begin{tikzpicture}
+\node[bx] (hub) at (6.4,5.2) {\tr{Hub WireGuard et passerelle C}{WireGuard hub and gateway C}\\\tr{PC portable, hors du campus}{laptop, outside the campus}};
+\node[bx] (gb) at (-5.6,3.1) {\tr{Passerelle B}{Gateway B}\\\tr{VM EVE-NG, hors du campus}{EVE-NG VM, outside the campus}};
+\node[bx] (ga) at (0,3.1) {\tr{Passerelle A}{Gateway A}\\\tr{VM EVE-NG, hors du campus}{EVE-NG VM, outside the campus}};
+\foreach \s/\x in {b/-5.6,a/0,c/6.4}
+ \node[bx] (r\s) at (\x,1.2) {VyOS-\MakeUppercase{\s}\\\tr{routeur, pare-feu, IPsec}{router, firewall, IPsec}};
+\node[bx,text width=2cm] [anchor=north] (b1) at (-6.75,.25) {\tr{Étudiants, enseignants, personnel, invités, admin. IT}{Students, teachers, staff, guests, IT admins}};
+\node[bx,text width=1.6cm] [anchor=north] (b2) at (-4.5,.25) {\tr{DMZ : portail public}{DMZ: public portal}};
+\node[bx,text width=1.3cm] [anchor=north] (a1) at (-2.05,.25) {\tr{Serveur de journaux}{Log server}};
+\node[bx,text width=1.9cm] [anchor=north] (a2) at (0,.25) {Keycloak, Envoy, OPA, posture, \mbox{TACACS+}, DNS};
+\node[bx,text width=1.5cm] [anchor=north] (a3) at (2.15,.25) {\tr{5 applications protégées}{5 protected applications}};
+\node[bx,text width=1.8cm] [anchor=north] (c1) at (5.3,.25) {\tr{Étudiants, enseignants, invités}{Students, teachers, guests}};
+\node[bx,text width=1.6cm] [anchor=north] (c2) at (7.45,.25) {\tr{PC réel du personnel}{Real staff PC}};
+\foreach \p/\q in {rb/b1,rb/b2,ra/a1,ra/a2,ra/a3,rc/c1,rc/c2} \draw (\p.south) -- (\q.north);
+\draw (gb)--(rb) (ga)--(ra) (hub)--(rc);
+\draw[thick] (hub.west) -| node[pos=.25,above,font=\scriptsize]{\tr{WireGuard, par Internet}{WireGuard, over the Internet}} (gb.north);
+\draw[thick] (hub.west) -| (ga.north);
+\node[fr,fit=(rb)(b1)(b2)] (sb) {}; \node[fr,fit=(ra)(a1)(a2)(a3)] (sa) {}; \node[fr,fit=(rc)(c1)(c2)] (sc) {};
+\node[below,font=\scriptsize] at (sb.south) {\tr{Site B, campus principal}{Site B, main campus}};
+\node[below,font=\scriptsize] at (sa.south) {\tr{Site A, centre de données}{Site A, data centre}};
+\node[below,font=\scriptsize] at (sc.south) {\tr{Site C, annexe}{Site C, annex}};
+\end{tikzpicture}}
+\newcommand{\figopa}{\begin{tikzpicture}[node distance=4.5mm,every node/.style={bx,text width=7.6cm}]
+\node (a) {\tr{Rôle autorisé pour cette application ?}{Role allowed for this application?}};
+\node[below=of a] (b) {\tr{Niveau de connexion suffisant (mot de passe, ou mot de passe et code) ?}{Sufficient login level (password, or password and code)?}};
+\node[below=of b] (c) {\tr{Terminal enregistré, ni révoqué ni signalé ?}{Device registered, neither revoked nor flagged?}};
+\node[below=of c] (d) {\tr{Si l'application est sensible : terminal de cet utilisateur, sain, rapport de moins de 5 minutes ?}{If the application is sensitive: device of this user, healthy, report under 5 minutes old?}};
+\node[below=of d] (e) {\tr{Zone, heure et propriétaire du dossier corrects ?}{Correct zone, time and record owner?}};
+\node[below left=8mm and -3.4cm of e,text width=3.6cm] (y) {\tr{Tout est prouvé : accès accordé et journalisé}{Everything proved: access granted and logged}};
+\node[below right=8mm and -3.4cm of e,text width=3.6cm] (n) {\tr{Un échec ou plus : 403 avec toutes les raisons, journalisé}{One failure or more: 403 with every reason, logged}};
+\foreach \p/\q in {a/b,b/c,c/d,d/e} \draw[ar] (\p)--(\q);
+\draw[ar] (e.south)--(y.north); \draw[ar] (e.south)--(n.north);
+\end{tikzpicture}}
+\newcommand{\figposture}{\begin{tikzpicture}[font=\scriptsize]
+\foreach \n/\x/\t in {p/0/{\tr{Agent du PC}{PC agent}},c/4.6/{\tr{Collecteur}{Collector}},o/9/OPA,e/13.4/Envoy}{
+ \node[bx,minimum width=2cm,minimum height=6mm] (\n) at (\x,0) {\t}; \draw (\n.south)--(\x,-5.7);}
+\node[bx,fill=white] at (4.6,-.95) {\tr{L'administrateur enregistre}{The administrator registers}\\\tr{le terminal et son propriétaire}{the device and its owner}};
+\draw[ar] (0,-2.1)--node[above]{\tr{4 faits de santé, en TLS mutuel}{4 health facts, over mutual TLS}} node[below]{\tr{toutes les 30 secondes}{every 30 seconds}}(4.6,-2.1);
+\draw[ar] (4.6,-2.75)--++(.5,0)--++(0,-.45)--++(-.5,0);
+\node[right,align=left] at (5.15,-2.97) {\tr{nom lu dans le certificat,}{name read from the certificate,}\\\tr{date de sa propre horloge}{date from its own clock}};
+\draw[ar] (4.6,-4)--node[above]{\tr{état de tous les terminaux}{state of all devices}} node[below]{\tr{toutes les 2 secondes}{every 2 seconds}}(9,-4);
+\draw[ar] (13.4,-4.7)--node[above,align=center]{\tr{utilisateur, terminal,}{user, device,}\\\tr{adresse, application}{address, application}}(9,-4.7);
+\draw[ar,dashed] (9,-5.3)--node[above]{\tr{oui, ou non avec les raisons}{yes, or no with the reasons}} node[below]{\tr{à chaque requête}{on every request}}(13.4,-5.3);
+\end{tikzpicture}}
