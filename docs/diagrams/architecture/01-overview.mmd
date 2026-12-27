@@ -1,5 +1,8 @@
 flowchart TB
-  WG(["Simulated Internet: WireGuard between the 3 PCs<br/>IPsec tunnels between all three firewalls run inside it"])
+  HUB(["Simulated Internet: WireGuard between our homes<br/>Hub: Shino's laptop. It carries IPsec and cannot read it"])
+  GB["Gateway B<br/>EVE-NG VM, outside the campus"]
+  GA["Gateway A<br/>EVE-NG VM, outside the campus"]
+  GC["Gateway C<br/>the hub itself"]
   subgraph SB[" "]
     FB["SITE B, main campus<br/>Frozedy, 16 GB<br/>VyOS-B: firewall, router, IPsec"] --- UB["Students, faculty, staff,<br/>guests, IT admins"]
     FB --- DM["DMZ<br/>public portal"]
@@ -13,4 +16,7 @@ flowchart TB
     FC["SITE C, annex<br/>Shino, 8 GB<br/>VyOS-C: firewall, router, IPsec"] --- UC["Students, faculty,<br/>staff, guests"]
     FC --- LA["Real<br/>laptop"]
   end
-  WG === FB & FA & FC
+  HUB === GB & GA & GC
+  GB --- FB
+  GA --- FA
+  GC --- FC

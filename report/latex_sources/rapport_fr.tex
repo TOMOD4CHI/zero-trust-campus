@@ -8,7 +8,7 @@
 \newcommand{\tr}[2]{#1}
 \input{figures}
 \title{Architecture Zero Trust pour un campus universitaire\\[4pt]\large Conception, réalisation et validation}
-\author{\todo{noms des auteurs}}
+\author{Saif Benzina \and Ayoub Zneid \and Baha Hmida}
 \date{Décembre 2026}
 \begin{document}
 \maketitle
@@ -46,7 +46,7 @@ B & Campus principal & Réseaux des utilisateurs, administrateurs IT, portail pu
 C & Annexe & Réseaux des utilisateurs et un vrai PC portable du personnel\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Quatre couches se superposent, et le tableau~\ref{t:couches} montre que seule la dernière autorise quelqu'un. WireGuard joue le rôle d'Internet. Aucun routeur du campus ne l'exécute : il est installé sur une passerelle extérieure, pour que le campus simulé ne touche jamais un vrai réseau domestique. Nous l'avons vérifié sur la vraie passerelle du site A : cinq pings de VyOS-A vers la box y sont arrivés, le pare-feu les a tous jetés et aucun n'est sorti. La passerelle du site C sert aussi de hub. Tout le trafic entre les sites passe donc par elle, chiffré par IPsec, et la section~\ref{s:perf} mesure ce que ce détour coûte.
+Quatre couches se superposent, et le tableau~\ref{t:couches} montre que seule la dernière autorise quelqu'un. WireGuard joue le rôle d'Internet. Aucun routeur du campus ne l'exécute : il est installé sur une passerelle extérieure, pour que le campus simulé ne touche jamais un vrai réseau domestique. Nous l'avons vérifié sur la vraie passerelle du site A : cinq pings de VyOS-A vers la box y sont arrivés, le pare-feu les a tous jetés et aucun n'est sorti. La passerelle du site C sert aussi de hub. Tout le trafic entre les sites passe donc par elle, chiffré par IPsec, et la section~\ref{s:perf} explique ce que ce détour limite.
 
 \begin{tbl}{Ce que fait chaque couche, et ce qu'elle ne fait pas}{t:couches}
 \begin{tabularx}{\linewidth}{P{2.6cm}P{3.2cm}LP{3.3cm}}\toprule
@@ -70,7 +70,7 @@ Contrôle d'accès basé sur les rôles & Matrice d'accès lue par OPA, appliqu�
 Identité, état du terminal et contexte & Certificat par terminal, agent de posture, zone et heure & \ref{s:opa}, \ref{s:terminaux}\\
 Infrastructure segmentée et sécurisée & VLAN, pare-feu en refus par défaut, IPsec & \ref{s:reseau}\\
 Tests et scénarios de validation & 22 scénarios & \ref{s:tests}\\
-Analyse des performances et de la sécurité & Mesures, menaces, pannes et limites & \ref{s:cout}\\\bottomrule
+Analyse des performances et de la sécurité & Coût du contrôle d'accès, menaces, pannes et limites & \ref{s:cout}\\\bottomrule
 \end{tabularx}\end{tbl}
 
 Le projet est dans un dépôt Git privé. Les adresses et les droits d'accès sont écrits une seule fois, dans \code{addressing-plan.yml} et \code{access-matrix.yml}, que les règles OPA lisent directement. Il n'y a donc pas de deuxième copie à tenir à jour. Chaque modification passait par une \emph{pull request} qui contenait la preuve du test, puis par des tests automatiques, dont les résultats figurent dans la section~\ref{s:auto}.
@@ -364,7 +364,7 @@ Le silence compte aussi comme un problème. Si l'agent s'arrête, OPA constate q
 
 \subsection{Un espace chiffré de 2 Go sur un PC personnel}
 
-Le PC portable du site C est un vrai ordinateur personnel, dont le disque n'est pas chiffré. Le réinstaller quelques jours avant la remise était trop risqué. Nous avons plutôt créé un espace chiffré de 2~Go, ouvert avec une phrase secrète, qui contient la clé du terminal et les fichiers du navigateur réservé au campus. Des entreprises procèdent de la même façon avec les ordinateurs personnels, en ne protégeant que la partie professionnelle \todo{source}. Le reste du disque n'est pas couvert, et \code{disk\_encrypted} ne parle que de cet espace.
+Le PC portable du site C est un vrai ordinateur personnel, dont le disque n'est pas chiffré. Le réinstaller quelques jours avant la remise était trop risqué. Nous avons plutôt créé un espace chiffré de 2~Go, ouvert avec une phrase secrète, qui contient la clé du terminal et les fichiers du navigateur réservé au campus. Le NIST appelle cette méthode le chiffrement de disque virtuel : un fichier chiffré, ouvert seulement après authentification, pour un disque qui mêle données protégées et non protégées~\cite{nist111}. Le reste du disque n'est pas couvert, et \code{disk\_encrypted} ne parle que de cet espace.
 
 \subsection{Coupure du pare-feu détectée en 3 secondes}\label{s:coupure}
 
@@ -556,36 +556,21 @@ Le site C ne joignait pas le site A malgré le tunnel & Lecture du journal du pa
 Dans les deux derniers cas, l'erreur fermait l'accès au lieu de l'ouvrir, comme on l'attend d'un refus par défaut. Le premier est plus grave, car il laissait lire des secrets.
 
 \section{Coût et limites de la maquette}\label{s:cout}
-\subsection{0,6 ms pour décider, 94 ms entre B et A}\label{s:perf}
+\subsection{Envoy et OPA ajoutent environ 3 ms}\label{s:perf}
 
-Les trois sites utilisent des connexions Internet ordinaires et des équipements virtualisés. Tout le trafic entre eux passe par le PC du site C, un portable de 8~Go (Intel Core i5-1135G7) dont le débit montant est d'environ 2~Mbit/s. Sur un tel lien, le débit dépend surtout de la connexion du domicile, et nous comparons donc les délais du tableau~\ref{t:mesures}. Ils décrivent notre maquette et ne se transposent pas à un campus réel.
+Nous avons mesuré ce que chaque requête paie pour être contrôlée, sur le vrai serveur d'accès du site A, le 27 décembre (tableau~\ref{t:p95}). Le temps va de l'envoi de la requête au premier octet de la réponse, sans l'ouverture de la connexion. Rien ne traverse Internet. Le p50 est la médiane, et le p95 le temps que 95~\% des requêtes ne dépassent pas.
 
-\begin{tbl}{Premières mesures de délai}{t:mesures}
-\begin{tabularx}{\linewidth}{LP{4.6cm}P{3.6cm}}\toprule
-Mesure & Résultat & Échantillon\\\midrule
-Aller-retour de C vers A, dans IPsec & 49 ms en moyenne (43 à 75) & Quelques essais\\
-Aller-retour de B vers C, dans IPsec & 43 ms en moyenne (38 à 47) & 3 pings\\
-Aller-retour de B vers A, dans IPsec & 94 ms en moyenne (86 à 106) & 3 pings\\
-Première réponse d'Envoy, du site C, en HTTPS & 190 à 290 ms & 6 noms\\
-Temps de décision d'OPA & 0,6 ms (médiane) & 18 décisions, en labo\\\bottomrule
-\end{tabularx}\end{tbl}
-
-La décision d'OPA prend moins d'une milliseconde, contre plus de quarante pour un aller-retour entre deux sites. C'est la position du hub qui se paie. Entre B et A, chaque paquet traverse deux connexions Internet : les 43~ms de B vers C et les 49~ms de C vers A font 92~ms, tout près des 94~ms mesurées.
-
-Ces échantillons restent trop petits pour conclure. Le tableau~\ref{t:p95} contient des séries plus longues, où l'écart entre deux lignes donne le coût d'une couche. Le p50 est la médiane, et le p95 le temps que 95~\% des requêtes ne dépassent pas.
-
-\begin{tbl}{Séries de mesures, délais en ms}{t:p95}
+\begin{tbl}{Coût du contrôle d'accès au site A, délais en ms}{t:p95}
 \begin{tabularx}{\linewidth}{Lccc}\toprule
-Mesure & Répétitions & p50 & p95\\\midrule
-WireGuard seul, passerelle à passerelle & 30 & [TODO] & [TODO]\\
-Routeur à routeur, hors IPsec & 30 & [TODO] & [TODO]\\
-Réseau à réseau, dans IPsec & 30 & [TODO] & [TODO]\\
-Application sans Envoy, depuis le serveur d'accès & 200 & 1,19 & 4,11\\
+Mesure & Requêtes & p50 & p95\\\midrule
+Application sans Envoy & 200 & 1,19 & 4,11\\
 Application par Envoy, avec jeton et OPA & 200 & 4,18 & 6,04\\
 Requête refusée par OPA & 200 & 1,51 & 2,70\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Les trois dernières lignes viennent du vrai site A, le 27 décembre. Elles comptent le temps entre l'envoi de la requête et le premier octet de la réponse, sans l'ouverture de la connexion et sans traverser Internet. Passer par Envoy, qui vérifie le jeton et interroge OPA, ajoute environ 3~ms à la médiane. La décision d'OPA n'en représente que 0,51~ms (médiane de 402 décisions, p95 de 0,78~ms). Un refus est plus rapide qu'un accès accordé, car la requête ne va pas jusqu'à l'application.
+Passer par Envoy, qui vérifie le jeton et interroge OPA, ajoute environ 3~ms à la médiane. La décision d'OPA n'en représente que 0,51~ms (médiane de 402 décisions, p95 de 0,78~ms). Un refus est plus rapide qu'un accès accordé, car la requête ne va pas jusqu'à l'application.
+
+Nous ne donnons pas de chiffres entre les sites. Tout ce trafic passe par le hub, le PC du site C, derrière une connexion domestique dont le débit montant est d'environ 2~Mbit/s, et tout ce que le hub envoie se partage ce débit. La mesure décrirait une connexion domestique et non notre architecture. Avec les trois PC sur un même réseau local, ce goulot disparaîtrait et la mesure aurait un sens.
 
 \subsection{Menaces STRIDE et pannes}\label{s:menaces}
 

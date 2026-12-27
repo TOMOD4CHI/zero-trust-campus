@@ -35,8 +35,5 @@ Each one is marked `[TODO]` in the reports. Drafts are due on 28 December, the f
 | 2 | IPsec settings and WireGuard gateway configuration | Frozedy |
 | 6. TACACS+ | Server configuration and the commands each account may run | Frozedy, with Shino |
 | 2.1 | Switch protections of Site B (Sites A and C are written): port security, VLAN hardening, DHCP snooping. **Only those proven on the real switch**, with the screenshot of the blocked attack. The others go in the limits. Facts: [switch security](../docs/switch-security.md) | Frozedy, Shino edits |
-| 5.4 | A source for the encrypted work space on personal computers | Shino |
-| 9.1 | The three network rows of the table "Séries de mesures" | Shino, with both |
-| Cover | Names of the authors | Everyone |
 
 Never show a password, a key or a public IP in the text or in a screenshot.

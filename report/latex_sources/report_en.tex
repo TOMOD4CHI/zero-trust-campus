@@ -4,7 +4,7 @@
 \newcommand{\tr}[2]{#2}
 \input{figures}
 \title{A Zero Trust architecture for a university campus\\[4pt]\large Design, implementation and validation}
-\author{\todo{authors' names}}
+\author{Saif Benzina \and Ayoub Zneid \and Baha Hmida}
 \date{December 2026}
 \begin{document}
 \maketitle
@@ -42,7 +42,7 @@ B & Main campus & User networks, IT administrators, public portal\\
 C & Annex & User networks and a real staff laptop\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Four layers are stacked, and Table~\ref{t:couches} shows that only the last one authorises anybody. WireGuard plays the part of the Internet. No campus router runs it: it sits on an outside gateway, so that the simulated campus never touches a real home network. We checked this on the real gateway of site A: five pings from VyOS-A to the home router reached it, its firewall dropped them all and none went out. The site C gateway is also the hub. All traffic between sites therefore goes through it, encrypted by IPsec, and Section~\ref{s:perf} measures what this detour costs.
+Four layers are stacked, and Table~\ref{t:couches} shows that only the last one authorises anybody. WireGuard plays the part of the Internet. No campus router runs it: it sits on an outside gateway, so that the simulated campus never touches a real home network. We checked this on the real gateway of site A: five pings from VyOS-A to the home router reached it, its firewall dropped them all and none went out. The site C gateway is also the hub. All traffic between sites therefore goes through it, encrypted by IPsec, and Section~\ref{s:perf} explains what this detour limits.
 
 \begin{tbl}{What each layer does, and what it does not do}{t:couches}
 \begin{tabularx}{\linewidth}{P{2.8cm}P{3.2cm}LP{3.3cm}}\toprule
@@ -66,7 +66,7 @@ Role-based access control & Access matrix read by OPA, enforced by Envoy & \ref{
 Identity, device state and context & One certificate per device, posture agent, zone and time & \ref{s:opa}, \ref{s:terminaux}\\
 Segmented and secured infrastructure & VLANs, default-deny firewall, IPsec & \ref{s:reseau}\\
 Tests and validation scenarios & 22 scenarios & \ref{s:tests}\\
-Performance and security analysis & Measurements, threats, failures and limits & \ref{s:cout}\\\bottomrule
+Performance and security analysis & Cost of the access control, threats, failures and limits & \ref{s:cout}\\\bottomrule
 \end{tabularx}\end{tbl}
 
 The project lives in a private Git repository. Addresses and access rights are written once, in \code{addressing-plan.yml} and \code{access-matrix.yml}, and the OPA rules read those files directly, so there is no second copy to keep up to date. Every change went through a pull request containing the proof of its test, then through automated tests whose results are in Section~\ref{s:auto}.
@@ -360,7 +360,7 @@ Silence also counts as a problem. If the agent stops, OPA sees that the last rep
 
 \subsection{A 2 GB encrypted space on a personal PC}
 
-The site C laptop is a real personal computer whose disk is not encrypted. Reinstalling it a few days before the deadline was too risky. Instead, we created a 2~GB encrypted space, opened with a passphrase, which holds the device key and the files of the browser reserved for the campus. Some companies treat personal computers the same way, protecting only the professional part \todo{source}. The rest of the disk is not covered, and \code{disk\_encrypted} speaks only for this space.
+The site C laptop is a real personal computer whose disk is not encrypted. Reinstalling it a few days before the deadline was too risky. Instead, we created a 2~GB encrypted space, opened with a passphrase, which holds the device key and the files of the browser reserved for the campus. NIST calls this method virtual disk encryption: an encrypted file, opened only after authentication, for a disk that holds both protected and unprotected data~\cite{nist111}. The rest of the disk is not covered, and \code{disk\_encrypted} speaks only for this space.
 
 \subsection{Firewall shutdown detected in 3 seconds}\label{s:coupure}
 
@@ -552,36 +552,21 @@ Site C could not reach site A despite the tunnel & Reading the firewall log & Ru
 In the last two cases the error closed access instead of opening it, as expected from a default denial. The first is more serious, because it exposed secrets.
 
 \section{Cost and limits of the prototype}\label{s:cout}
-\subsection{0.6 ms to decide, 94 ms between B and A}\label{s:perf}
+\subsection{Envoy and OPA add about 3 ms}\label{s:perf}
 
-The three sites use ordinary Internet connections and virtualised equipment. All traffic between them goes through the site C PC, a laptop with 8~GB of memory (Intel Core i5-1135G7) and an upload rate of about 2~Mbit/s. On such a link, throughput depends mostly on the home connection, so we compare the delays in Table~\ref{t:mesures}. They describe our prototype and cannot be carried over to a real campus.
+We measured what each request pays for being checked, on the real access server of site A, on 27 December (Table~\ref{t:p95}). The time runs from sending the request to the first byte of the answer, without opening the connection. Nothing crosses the Internet. The p50 is the median, and the p95 is the time that 95\% of requests do not exceed.
 
-\begin{tbl}{First delay measurements}{t:mesures}
-\begin{tabularx}{\linewidth}{LP{4.6cm}P{3.6cm}}\toprule
-Measurement & Result & Sample\\\midrule
-Round trip from C to A, inside IPsec & 49 ms on average (43 to 75) & A few trials\\
-Round trip from B to C, inside IPsec & 43 ms on average (38 to 47) & 3 pings\\
-Round trip from B to A, inside IPsec & 94 ms on average (86 to 106) & 3 pings\\
-First Envoy response, from site C, over HTTPS & 190 to 290 ms & 6 names\\
-OPA decision time & 0.6 ms (median) & 18 decisions, in the lab\\\bottomrule
-\end{tabularx}\end{tbl}
-
-An OPA decision takes less than a millisecond, against more than forty for a round trip between two sites. The real price is the position of the hub. Between B and A, each packet crosses two Internet connections: the 43~ms from B to C and the 49~ms from C to A add up to 92~ms, very close to the 94~ms measured.
-
-These samples are still too small to settle the matter. Table~\ref{t:p95} holds longer series, in which the difference between two rows gives the cost of a layer. The p50 is the median, and the p95 is the time that 95\% of requests do not exceed.
-
-\begin{tbl}{Series of measurements, delays in ms}{t:p95}
+\begin{tbl}{Cost of the access control at site A, delays in ms}{t:p95}
 \begin{tabularx}{\linewidth}{Lccc}\toprule
-Measurement & Repetitions & p50 & p95\\\midrule
-WireGuard alone, gateway to gateway & 30 & [TODO] & [TODO]\\
-Router to router, outside IPsec & 30 & [TODO] & [TODO]\\
-Network to network, inside IPsec & 30 & [TODO] & [TODO]\\
-Application without Envoy, from the access server & 200 & 1.19 & 4.11\\
+Measurement & Requests & p50 & p95\\\midrule
+Application without Envoy & 200 & 1.19 & 4.11\\
 Application through Envoy, with token and OPA & 200 & 4.18 & 6.04\\
 Request denied by OPA & 200 & 1.51 & 2.70\\\bottomrule
 \end{tabularx}\end{tbl}
 
-The last three rows come from the real site A, on 27 December. They count the time between sending the request and the first byte of the answer, without opening the connection and without crossing the Internet. Going through Envoy, which checks the token and queries OPA, adds about 3~ms to the median. OPA's decision accounts for only 0.51~ms of it (median of 402 decisions, p95 of 0.78~ms). A denial is faster than a granted access, because the request does not go as far as the application.
+Going through Envoy, which checks the token and queries OPA, adds about 3~ms to the median. OPA's decision accounts for only 0.51~ms of it (median of 402 decisions, p95 of 0.78~ms). A denial is faster than a granted access, because the request does not go as far as the application.
+
+We give no figures between sites. All that traffic goes through the hub, the site C PC, behind a home connection with an upload rate of about 2~Mbit/s, and everything the hub sends shares that upload. The measurement would describe a home connection and not our architecture. With the three PCs on one local network, this bottleneck would disappear and the measurement would make sense.
 
 \subsection{STRIDE threats and failures}\label{s:menaces}
 

@@ -6,7 +6,7 @@ Addresses and rules come from [`contracts/`](../../contracts/). If a contract ch
 
 ### Overview
 
-The three sites, what each one runs and who owns it. ([source](architecture/01-overview.mmd))
+The three sites, what each one runs and who owns it. WireGuard stays outside the campus, on the gateways. ([source](architecture/01-overview.mmd))
 
 ![Overview](architecture/01-overview.png)
 
