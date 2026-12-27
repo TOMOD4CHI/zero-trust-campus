@@ -17,10 +17,10 @@ We use no DHCP: addresses are typed by hand. So DHCP snooping only blocks false 
 |---|---|---|---|
 | Switch | Cisco, in EVE-NG | Linux bridge | Cisco, in EVE-NG |
 | File | `sites/site-a/sw-a.security.txt` | `sites/site-b/sw-b-security.sh` | `sites/site-c/sw-c.security.txt` |
-| Tested | **No** | In a container, with real attacks. Not on the real EVE-NG VM | **No** |
+| Tested | **No** | In a container, with real attacks. Not on the real EVE-NG VM | **Yes, on 27 December**, on the real switch |
 | `login block-for` | Yes | No SSH on this switch | No SSH on this switch |
 
-**Our Cisco image may not support everything.** It has no ARP inspection. Some people report that DHCP snooping does not work in EVE-NG either. A command can also be accepted and do nothing. A protection counts as done only when its attack fails.
+**Our Cisco image may not support everything.** It has no ARP inspection. Port security, VLAN hardening and DHCP snooping work on it: tested at Site C. A command can also be accepted and do nothing. A protection counts as done only when its attack fails.
 
 ## Before starting, Sites A and C
 
@@ -53,10 +53,12 @@ Take a screenshot of the counter **before and after** each attack.
 
 | Protection | Attack, only on our own lab | Expected | Counter |
 |---|---|---|---|
-| Port security | Site C, on `e0/1`: `shutdown`, `no switchport port-security mac-address sticky`, `switchport port-security mac-address 0000.0000.0001`, `no shutdown`. The student PC is now a stranger | It no longer pings `10.3.20.1` | `show port-security interface e0/1` |
-| DHCP snooping | From a real PC: `sudo python3 tests/l2-attack.py dhcp CARD` | The offer is dropped | `show ip dhcp snooping statistics` |
+| Port security | Site C, on `e0/1`: `shutdown`, `do clear port-security sticky interface e0/1`, `no switchport port-security mac-address sticky`, `switchport port-security mac-address 0000.0000.0001`, `no shutdown`. The student PC is now a stranger. **Wait 40 seconds** before the ping: a port that comes up blocks everything for 30 | It no longer pings `10.3.20.1`, and the counter goes up | `show port-security interface e0/1` |
+| DHCP snooping | On the router: `monitor traffic interface eth1.40 filter 'udp port 67'`. From a real PC of that VLAN, before and after: `sudo python3 tests/l2-attack.py dhcp CARD` | The router sees the first offer, not the second | `show ip dhcp snooping statistics` |
 | VLAN hardening | None: read the setting | Native VLAN 999, negotiation off | `show interfaces e0/0 switchport` |
 | `login block-for` | Three wrong passwords over SSH | `Quiet-Mode` | `show login` |
+
+Evidence of Site C: [port security](../tests/evidence/port_security/) and [DHCP snooping](../tests/evidence/dhcp_snooping/).
 
 Put the normal settings back after each one. For Site B, `status` gives the three counters.
 

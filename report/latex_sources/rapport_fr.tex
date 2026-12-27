@@ -85,6 +85,23 @@ Chaque groupe d'utilisateurs a son VLAN, et les zones du pare-feu VyOS refusent 
 
 \todo{paramètres des tunnels IPsec et configuration des passerelles WireGuard}
 
+\subsection{Le switch protège les voisins d'un même VLAN}\label{s:switch}
+
+Deux PC d'un même VLAN échangent leurs trames sans passer par le routeur : VyOS ne peut donc pas les protéger l'un de l'autre. C'est le rôle du \emph{switch}. Le 27 décembre, nous avons chargé trois protections sur celui du site C, une image Cisco simulée dans EVE-NG, et attaqué deux d'entre elles (tableau~\ref{t:switch}).
+
+\begin{tbl}{Protections du switch du site C}{t:switch}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{.2\linewidth}LL}\toprule
+Protection & Ce qu'elle empêche & Essai\\\midrule
+\emph{Port security} & Brancher un autre PC sur un port connu & Carte inconnue : ping sans réponse, 3 violations comptées\\
+\emph{DHCP snooping} & Un PC qui se fait passer pour le serveur DHCP & Fausse offre reçue par VyOS-C avant, rejetée par le \emph{switch} après\\
+Durcissement des VLAN & Passer dans un autre VLAN par le \emph{trunk} & Réglage relu : VLAN natif 999 inutilisé, négociation coupée\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{img/dhcp-snooping.png}
+\caption{Le switch du site C rejette la fausse offre DHCP}\label{f:dhcp}\end{figure}
+
+\todo{les mêmes protections aux sites A et B, et \code{login block-for} au site A}
+
 \section{Comptes et second facteur dans Keycloak}\label{s:keycloak}
 
 Keycloak connaît un rôle par type d'utilisateur, avec au moins un compte de test pour chacun. Un mot de passe suffit pour les cours, alors que les dossiers, la finance et la gestion du réseau demandent en plus un code à usage unique. Un compte est bloqué temporairement après 5 échecs, et un jeton déjà émis reste valable 3 minutes au plus. Un essai avec un vrai Keycloak a donné 13 cas conformes sur 13.
@@ -428,6 +445,8 @@ PC du hub & Les sites ne communiquent plus\\\bottomrule
 \subsection{Le terminal reste juge de son état}\label{s:limites}
 
 Plusieurs limites tiennent à la taille de la maquette. Keycloak, OPA, Envoy et le hub n'existent qu'en un exemplaire, et faute d'une quatrième machine, le hub est aussi le PC du personnel du site C. Des copies de Keycloak et d'OPA réduiraient l'effet des pannes du tableau~\ref{t:pannes}. La page 403 affiche la raison du refus, ce qui aide la démonstration, mais un vrai site en dirait moins à un attaquant.
+
+Notre image Cisco ne prend pas en charge l'inspection ARP. Un PC peut donc encore se faire passer pour le routeur auprès de ses voisins de VLAN ; HTTPS garde alors illisible le trafic des applications.
 
 D'autres concernent les secrets et leur durée de vie. Les tunnels IPsec utilisent des clés partagées, là où des certificats seraient préférables. TACACS+ masque ses échanges avec un procédé ancien, basé sur MD5~\cite{tacacs} ; entre les sites, IPsec le protège, et une version sur TLS~1.3 est désormais normalisée~\cite{tacacstls}. La révocation d'un compte peut attendre 3 minutes, le temps qu'expire son jeton, alors que celle d'un terminal prend environ 2 secondes.
 

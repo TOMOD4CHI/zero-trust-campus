@@ -1,4 +1,4 @@
-! sw-c, protections. Load sw-c.txt first. NOT TESTED YET on our IOL image: see docs/switch-security.md.
+! sw-c, protections. Load sw-c.txt first. Tested on our IOL image on 27 December: see docs/switch-security.md.
 ! Paste one part at a time, after "enable" and "configure terminal". Save only when the PCs still work.
 
 ! --- Part 1. VLAN hardening
