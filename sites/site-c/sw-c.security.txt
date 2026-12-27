@@ -29,20 +29,6 @@ interface e0/0
 ip dhcp snooping vlan 10,20,30,40,50
 ip dhcp snooping
 
-! --- Part 4. ARP inspection: each PC may only claim its own address
-! Our addresses are typed by hand, so the switch cannot learn them from DHCP: we give it the list.
-! Replace the three *_MAC, in the form 0050.7966.6802
-arp access-list CAMPUS-PCS
- permit ip host 10.3.20.10 mac host STUDENT_MAC
- permit ip host 10.3.50.10 mac host GUEST_MAC
- permit ip host 10.3.40.10 mac host LAPTOP_MAC
- exit
-interface e0/0
- ip arp inspection trust
- exit
-ip arp inspection filter CAMPUS-PCS vlan 20,40,50 static
-! STOP. Continue only if "do show arp access-list" shows the three lines: without them, every PC is cut off.
-ip arp inspection vlan 20,40,50
 end
 
 ! No login block-for: this switch has no address and no SSH, so nobody can guess a password from the network.

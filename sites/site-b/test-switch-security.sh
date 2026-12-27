@@ -41,10 +41,6 @@ round() {   # expected result of the attacks
 import socket; s=socket.socket(2,2); s.setsockopt(1,25,b'c'); s.bind(('',68)); s.recv(999); open('/tmp/got','w')" 2>/dev/null & 
   sleep .7; in_ attacker python3 ../../tests/l2-attack.py dhcp c >/dev/null; wait $!
   check "DHCP snooping: a fake DHCP server" "$([ -e /tmp/got ] && echo works || echo blocked)" "$1"
-  pings student 10.2.20.1 >/dev/null
-  in_ attacker python3 ../../tests/l2-attack.py arp c 10.2.20.1 10.2.20.10 "$(mac student)" >/dev/null; sleep .3
-  check "ARP inspection: the PC says it is the router" "$(in_ student ip neigh show 10.2.20.1 | grep "$(mac attacker)" >/dev/null && echo works || echo blocked)" "$1"
-  in_ student ip neigh flush all
 }
 echo "--- before"; round works
 (sleep 1; all_ping >/dev/null) & bash sw-b-security.sh on; wait

@@ -30,25 +30,7 @@ interface range ethernet0/1 - 3
 ip dhcp snooping vlan 60,70,90
 ip dhcp snooping
 
-! --- Part 4. ARP inspection
-! Replace the *_MAC, in the form 0050.7966.6802. VYOS_ETH1_MAC is VyOS-A's card on VMnet11, and so on.
-arp access-list CAMPUS-SERVERS
- permit ip host 10.1.60.10 mac host ZTCORE_MAC
- permit ip host 10.1.60.20 mac host ZTCORE_MAC
- permit ip host 10.1.60.30 mac host ZTCORE_MAC
- permit ip host 10.1.60.53 mac host ZTCORE_MAC
- permit ip host 10.1.60.123 mac host ZTCORE_MAC
- permit ip host 10.1.60.1 mac host VYOS_ETH1_MAC
- permit ip host 10.1.70.10 mac host APPS_MAC
- permit ip host 10.1.70.1 mac host VYOS_ETH2_MAC
- permit ip host 10.1.90.10 mac host LOGS_MAC
- permit ip host 10.1.90.1 mac host VYOS_ETH3_MAC
- exit
-ip arp inspection filter CAMPUS-SERVERS vlan 60,70,90 static
-! STOP. Continue only if "do show arp access-list" shows the ten lines: without them, TACACS+ is cut off.
-ip arp inspection vlan 60,70,90
-
-! --- Part 5. Password guessing over SSH: 3 failures in 60 s close SSH for 120 s
+! --- Part 4. Password guessing over SSH: 3 failures in 60 s close SSH for 120 s
 ! The list stays allowed during that time. Without it, an attacker could lock us out by failing on purpose.
 ! 10.2.15.0/24 = IT admins, Site B. 10.1.60.10 = zt-core.
 ip access-list standard ADMINS
