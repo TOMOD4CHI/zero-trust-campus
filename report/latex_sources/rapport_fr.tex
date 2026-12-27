@@ -1,0 +1,438 @@
+\documentclass[a4paper,11pt]{article}
+\input{preamble}
+\usepackage[french]{babel}
+\frenchbsetup{SmallCapsFigTabCaptions=false}
+\addto\captionsfrench{\def\tablename{Tableau}}
+\renewcommand{\excerptname}{Extrait}
+\renewcommand{\todo}[1]{[TODO : #1]}
+\newcommand{\tr}[2]{#1}
+\input{figures}
+\title{Architecture Zero Trust pour un campus universitaire\\[4pt]\large Conception, réalisation et validation}
+\author{\todo{noms des auteurs}}
+\date{Décembre 2026}
+\begin{document}
+\maketitle
+\tableofcontents
+\clearpage
+
+\section{Un campus où le réseau ne donne aucun droit}\label{s:intro}
+\subsection{Du poste de confiance à la requête vérifiée}
+
+Une faculté veut moderniser un réseau que se partagent des étudiants, des enseignants, des invités, du personnel administratif et des administrateurs. Ses applications n'ont pas toutes la même valeur : un cours en ligne est bien moins sensible qu'un dossier de scolarité ou que la comptabilité. Or un réseau classique se protège surtout à l'entrée et considère ensuite comme sûr tout poste qui se trouve à l'intérieur. Un mot de passe volé, ou un PC infecté branché dans une salle, suffit alors pour circuler d'une machine à l'autre.
+
+Le modèle Zero Trust retire ce privilège. Chaque requête est vérifiée d'après l'identité et le rôle de l'utilisateur, l'état du terminal, et les conditions de la connexion (lieu, heure, force de l'authentification). Nous avons déployé cette architecture sur trois sites simulés, puis cherché à prouver qu'elle refuse ce qu'elle doit refuser. Le vocabulaire est celui du document NIST SP 800-207~\cite{nist}, et le tableau~\ref{t:nist} indique quel outil tient chaque rôle.
+
+\begin{tbl}{Composants du modèle NIST et outils du projet}{t:nist}
+\begin{tabularx}{\linewidth}{P{4.6cm}P{3.6cm}L}\toprule
+Composant NIST & Rôle & Dans notre projet\\\midrule
+Policy Engine & Décide : oui ou non & OPA\\
+Policy Administrator & Ouvre et ferme la session & Envoy et Keycloak\\
+Policy Enforcement Point & Bloque ou laisse passer & Envoy pour les applications, VyOS pour le réseau, TACACS+ pour les équipements\\
+Policy Information Point & Fournit les faits & Keycloak, le collecteur de posture, l'autorité de certification, l'heure et l'adresse\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\subsection{Trois domiciles, trois sites, quatre couches}
+
+Le campus compte trois sites, un par membre du groupe, installés dans trois domiciles différents (figure~\ref{f:sites}). Des tunnels IPsec relient les trois routeurs deux à deux et passent à l'intérieur de WireGuard. Le tableau~\ref{t:sites} donne le contenu de chaque site.
+
+\begin{figure}[htbp]\centering\resizebox{\linewidth}{!}{\figsites}
+\caption{Les trois sites du campus et leurs passerelles}\label{f:sites}\end{figure}
+
+\begin{tbl}{Rôle et contenu des trois sites}{t:sites}
+\begin{tabularx}{\linewidth}{lP{3.6cm}L}\toprule
+Site & Rôle & Contenu\\\midrule
+A & Centre de données & Keycloak, Envoy, OPA, collecteur de posture, TACACS+, DNS du campus, cinq applications, serveur de journaux\\
+B & Campus principal & Réseaux des utilisateurs, administrateurs IT, portail public\\
+C & Annexe & Réseaux des utilisateurs et un vrai PC portable du personnel\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Quatre couches se superposent, et le tableau~\ref{t:couches} montre que seule la dernière autorise quelqu'un. WireGuard joue le rôle d'Internet. Aucun routeur du campus ne l'exécute : il est installé sur une passerelle extérieure, pour que le campus simulé ne touche jamais un vrai réseau domestique. La passerelle du site C sert aussi de hub. Tout le trafic entre les sites passe donc par elle, chiffré par IPsec, et la section~\ref{s:perf} mesure ce que ce détour coûte.
+
+\begin{tbl}{Ce que fait chaque couche, et ce qu'elle ne fait pas}{t:couches}
+\begin{tabularx}{\linewidth}{P{2.6cm}P{3.2cm}LP{3.3cm}}\toprule
+Couche & Outil & Ce qu'elle fait & Limite\\\midrule
+Transport & WireGuard & Relie nos domiciles à travers un hub & N'autorise personne\\
+VPN du campus & IPsec & Chiffre le trafic entre les sites & N'autorise personne\\
+Segmentation & VLAN et zones VyOS & Isole les groupes, refuse par défaut & Ne connaît pas l'utilisateur\\
+Accès Zero Trust & Keycloak, OPA, Envoy, posture & Décide à chaque requête & Dépend d'OPA (section~\ref{s:menaces})\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\subsection{Exigences et contrats partagés dans Git}
+
+Le tableau~\ref{t:cdc} associe chaque demande du cahier des charges à notre réponse et à la section qui la justifie.
+
+\begin{tbl}{Réponses au cahier des charges}{t:cdc}
+\begin{tabularx}{\linewidth}{P{5cm}Lc}\toprule
+Demande & Réponse & Section\\\midrule
+Authentification centralisée, cinq types d'utilisateurs & Keycloak, un rôle par type d'utilisateur ; TACACS+ pour les équipements & \ref{s:keycloak}, \ref{s:tacacs}\\
+Authentification forte pour les ressources sensibles & Mot de passe et code à usage unique pour les dossiers, la finance et la gestion du réseau & \ref{s:keycloak}\\
+Contrôle d'accès basé sur les rôles & Matrice d'accès lue par OPA & \ref{s:opa}\\
+Identité, état du terminal et contexte & Certificat par terminal, agent de posture, zone et heure & \ref{s:opa}, \ref{s:terminaux}\\
+Infrastructure segmentée et sécurisée & VLAN, pare-feu en refus par défaut, IPsec & \ref{s:reseau}\\
+Tests et scénarios de validation & 22 scénarios & \ref{s:tests}\\
+Analyse des performances et de la sécurité & Mesures, menaces, pannes et limites & \ref{s:cout}\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Le projet est dans un dépôt Git privé. Les adresses et les droits d'accès sont écrits une seule fois, dans \code{addressing-plan.yml} et \code{access-matrix.yml}, que les règles OPA lisent directement. Il n'y a donc pas de deuxième copie à tenir à jour. Chaque modification passait par une \emph{pull request} qui contenait la preuve du test, puis par des tests automatiques, dont les résultats figurent dans la section~\ref{s:auto}.
+
+\section{Segmentation VyOS et tunnels IPsec}\label{s:reseau}
+
+Chaque groupe d'utilisateurs a son VLAN, et les zones du pare-feu VyOS refusent par défaut ce qui passe d'un groupe à l'autre. Les routeurs des trois sites se rejoignent par IPsec, chiffré en AES-256-GCM. Deux preuves sont déjà disponibles dans la section~\ref{s:preuves} : un invité bloqué devant le réseau des étudiants, et une capture où aucune adresse du campus n'est lisible.
+
+\todo{plan d'adressage et liste des VLAN de chaque site}
+
+\todo{extrait de la configuration des zones VyOS, avec la règle de refus par défaut}
+
+\todo{paramètres des tunnels IPsec et configuration des passerelles WireGuard}
+
+\section{Comptes et second facteur dans Keycloak}\label{s:keycloak}
+
+Keycloak connaît un rôle par type d'utilisateur, avec au moins un compte de test pour chacun. Un mot de passe suffit pour les cours, alors que les dossiers, la finance et la gestion du réseau demandent en plus un code à usage unique. Un compte est bloqué temporairement après 5 échecs, et un jeton déjà émis reste valable 3 minutes au plus. Un essai avec un vrai Keycloak a donné 13 cas conformes sur 13.
+
+\todo{configuration du realm et des clients \code{campus-std} et \code{campus-high}}
+
+\todo{contenu d'un jeton : rôle, niveau de connexion, numéro d'étudiant}
+
+\todo{détail des 13 cas testés et résultat du scénario 11, compte désactivé}
+
+\section{La décision d'accès dans OPA}\label{s:opa}
+\subsection{D'Envoy à OPA, à chaque requête}
+
+Une requête vers une application protégée suit toujours le même parcours :
+\begin{enumerate}
+\item Le navigateur envoie la requête à Envoy, avec le certificat du terminal.
+\item Envoy vérifie que ce certificat vient de notre autorité, puis contrôle la signature et la date du jeton de l'utilisateur.
+\item Envoy décrit la requête à OPA et attend sa réponse.
+\item OPA compare cette description avec les faits qu'il possède, puis répond oui, ou non avec les raisons.
+\item Envoy transmet la requête à l'application ou renvoie une page 403.
+\end{enumerate}
+
+La figure~\ref{f:opa} détaille l'étape 4. Comme la vérification a lieu à chaque requête, un terminal qui devient dangereux en cours de session perd son accès au clic suivant, ce que vérifie le scénario 8 du tableau~\ref{t:scenarios}.
+
+\begin{figure}[htbp]\centering\figopa
+\caption{Les vérifications faites par OPA}\label{f:opa}\end{figure}
+
+\subsection{La matrice d'accès, hors du code}
+
+Les droits se trouvent dans un fichier que l'on peut relire sans savoir programmer. L'extrait~\ref{l:yaml} montre la ligne de la finance, la plus exigeante. Le fichier \code{campus.rego}, écrit en Rego, le langage d'OPA, sait seulement comment vérifier un rôle, une zone ou une heure. Changer un droit revient à modifier une ligne de la matrice.
+
+\begin{excerpt}
+\caption{Droits de la finance dans \texttt{access-matrix.yml}}\label{l:yaml}
+\begin{verbatim}
+finance:  {client: campus-high, roles: [ADMIN_STAFF], level: 2,
+           device: compliant, zones: [ADMIN], hours: ["07:00", "20:00"]}
+\end{verbatim}
+\end{excerpt}
+
+Le tableau~\ref{t:matrice} résume la matrice. Un terminal est \emph{enregistré} quand son certificat est connu et n'est ni révoqué ni signalé. Il est \emph{conforme} si, en plus, il appartient à cet utilisateur, qu'il est en bonne santé et que son dernier rapport date de moins de 5 minutes. Un étudiant lit donc ses cours depuis un poste simplement connu, tandis que la finance demande toutes les conditions à la fois. L'invité, lui, n'atteint que le portail public.
+
+\begin{tbl}{Conditions d'accès à chaque application}{t:matrice}
+\begin{tabularx}{\linewidth}{P{2.7cm}P{2.7cm}P{2.7cm}P{2cm}L}\toprule
+Application & Rôle & Connexion & Terminal & Contexte\\\midrule
+Cours (LMS) & Étudiant, enseignant & Mot de passe & Enregistré & Aucun\\
+Ressources enseignants & Enseignant & Mot de passe & Enregistré & Aucun\\
+Dossiers & Personnel administratif & Mot de passe et code & Conforme & Aucun\\
+Dossiers & Étudiant & Mot de passe et code & Enregistré & Son propre dossier, en lecture\\
+Finance & Personnel administratif & Mot de passe et code & Conforme & Zone du personnel, de 7~h à 20~h\\
+Gestion du réseau & Administrateur IT & Mot de passe et code & Conforme & Zone des administrateurs\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\subsection{Refuser quand une donnée manque}
+
+En Rego, une valeur absente n'est pas fausse, elle est indéfinie, et une règle qui la lit directement ne s'applique pas~\cite{opa}. Le piège est là : une règle de refus écrite de façon naturelle reste muette quand le champ manque. Le tableau~\ref{t:revoked} compare les deux écritures possibles pour un terminal dont le champ \code{revoked} a disparu.
+
+\begin{tbl}{Effet d'un champ \code{revoked} absent selon l'écriture de la règle}{t:revoked}
+\begin{tabular}{ll}\toprule
+Écriture & Résultat\\\midrule
+Refuser si \code{revoked} est vrai & Accepté, c'est une faille\\
+Refuser sauf si \code{revoked} vaut exactement faux & Refusé\\\bottomrule
+\end{tabular}\end{tbl}
+
+Nous utilisons partout la deuxième forme, visible dans l'extrait~\ref{l:rego}. Une requête vide, un champ manquant ou des données perdues mènent ainsi à un refus.
+
+\begin{excerpt}
+\caption{Contrôle du terminal dans \texttt{campus.rego}}\label{l:rego}
+\begin{verbatim}
+default allow := false
+
+device_problems(rule) := found if {
+    device
+    found := ({"revoked" | not device.revoked == false}
+        | {"flagged" | not device.flagged == false}) | compliance_problems(rule)
+} else := {"device"}
+\end{verbatim}
+\end{excerpt}
+
+La matrice pose le même problème. Écrire \code{zone} au lieu de \code{zones} supprimerait la restriction sans aucun message, et les règles refusent donc tout champ inconnu. Quant à une panne d'OPA, Envoy attend une seconde au plus avant de refuser ; le scénario 13 confirme que tout renvoie alors 403.
+
+\subsection{Raisons de refus et contournements bloqués}
+
+OPA ne s'arrête pas au premier problème. Il renvoie toutes les raisons du tableau~\ref{t:raisons} qui s'appliquent, sur la page 403 et dans les journaux. Les tests en profitent, car ils contrôlent la raison exacte et ne confondent pas un refus voulu avec une autre erreur.
+
+\begin{tbl}{Raisons de refus renvoyées par OPA}{t:raisons}
+\begin{tabularx}{\linewidth}{P{5.2cm}L}\toprule
+Raison & Signification\\\midrule
+\code{role} & Ce rôle n'a pas accès à l'application\\
+\code{level} & Le deuxième facteur manque\\
+\code{device} & Aucun certificat, ou terminal inconnu\\
+\code{revoked}, \code{flagged} & Terminal bloqué par un administrateur\\
+\code{owner} & Le terminal appartient à quelqu'un d'autre\\
+\code{posture}, \code{stale} & Terminal en mauvaise santé, ou rapport trop ancien\\
+\code{zone}, \code{hours} & Mauvais réseau, ou en dehors des heures\\
+\code{method}, \code{ownership} & Écriture interdite, ou dossier d'un autre étudiant\\
+\code{token}, \code{resource}, \code{policy} & Jeton illisible, application inconnue, erreur dans la matrice\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Deux contournements ont demandé une attention particulière. Pour le dossier d'un étudiant, OPA compare le chemin complet avec le numéro contenu dans le jeton signé, car \code{/students/S0011} commence aussi par \code{/students/S001} et une comparaison du début aurait suffi à ouvrir le dossier d'un autre. Le chemin \code{/students/S001/../S002} est également refusé. La zone, elle, est déduite de l'adresse : \code{10.3.40.10} désigne le site C et le VLAN 40, donc la zone du personnel, et OPA vérifie que ce VLAN existe vraiment sur ce site. Elle ne donne jamais un accès à elle seule.
+
+\subsection{OPA face aux autres solutions}
+
+Le tableau~\ref{t:opa} présente les solutions écartées. OPA a aussi un coût : un langage de plus à apprendre, et un service dont tout dépend. S'il s'arrête, plus personne n'entre. Nous avons préféré la sécurité à la disponibilité.
+
+\begin{tbl}{Solutions écartées au profit d'OPA}{t:opa}
+\begin{tabularx}{\linewidth}{P{5cm}L}\toprule
+Solution & Raison du rejet\\\midrule
+Des règles dans chaque application & Cinq copies à garder identiques ; un seul oubli ouvre une porte\\
+Keycloak seul & Décide à la connexion : un terminal qui devient dangereux ensuite garderait son accès\\
+RADIUS ou 802.1X & Une seule décision pour tout le réseau, et non par application\\
+Des règles dans Envoy & Suffisant pour les rôles, peu adapté à la santé ou au propriétaire du terminal\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\section{Identité et posture des terminaux}\label{s:terminaux}
+\subsection{Un certificat par terminal}
+
+Un mot de passe et un code disent qui se connecte, mais rien sur le PC utilisé. Une adresse IP, une adresse MAC ou un nom se changent en une commande. Chaque terminal reçoit donc un certificat signé par une autorité que nous avons créée, \emph{Campus CA}. Pendant la connexion, il prouve qu'il possède la clé privée correspondante : c'est l'authentification du client prévue par TLS~\cite{tls}. Copier le certificat seul ne sert à rien, puisqu'il est public. Les choix de réalisation sont dans le tableau~\ref{t:cert}.
+
+\begin{tbl}{Choix faits pour les certificats de terminal}{t:cert}
+\begin{tabularx}{\linewidth}{P{6.4cm}L}\toprule
+Choix & Raison\\\midrule
+Nom \code{urn:campus:device:ADMIN-PC-01} & Pas de confusion avec un serveur, qui a un nom de type DNS\\
+Clés ECDSA P-256 & Bonne sécurité, avec des signatures petites et rapides\\
+Validité de 60 jours & Un certificat oublié s'arrête de lui-même\\
+Clé de l'autorité hors du serveur & Un serveur attaqué ne permet pas de créer de faux terminaux\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Le certificat indique seulement de quel terminal il s'agit. Son propriétaire et son éventuelle révocation sont inscrits dans un registre que tient l'administrateur.
+
+\subsection{Quatre faits toutes les 30 secondes}
+
+Un petit programme installé sur le PC, l'agent, vérifie toutes les 30 secondes les quatre faits du tableau~\ref{t:faits}. Un fait vaut « faux » dès que la vérification échoue ou ne sait pas répondre. L'agent envoie ces valeurs au collecteur du site A, qui met OPA à jour toutes les 2 secondes (figure~\ref{f:posture}). Le collecteur ne décide rien : toutes les règles restent dans OPA.
+
+\begin{figure}[htbp]\centering\resizebox{\linewidth}{!}{\figposture}
+\caption{Trajet d'un rapport de posture, de l'agent à la décision}\label{f:posture}\end{figure}
+
+\begin{tbl}{Les quatre faits de santé mesurés par l'agent}{t:faits}
+\begin{tabularx}{\linewidth}{P{5.2cm}L}\toprule
+Fait & Vrai si\\\midrule
+\code{firewall\_enabled} & Le pare-feu \code{firewalld} fonctionne\\
+\code{disk\_encrypted} & L'espace réservé aux données du campus est chiffré avec LUKS\\
+\code{security\_agent\_running} & \code{auditd}, qui enregistre les événements sensibles, fonctionne\\
+\code{updates\_ok} & Aucune mise à jour de sécurité n'attend, d'après des listes de moins d'une semaine\\\bottomrule
+\end{tabularx}\end{tbl}
+
+L'agent tourne avec un compte qui n'est pas administrateur, ne voit pas les fichiers personnels et n'accepte aucune connexion. Le collecteur est dans un conteneur en lecture seule. Une faille dans l'un des deux donnerait peu de choses à un attaquant.
+
+Des produits existants auraient pu faire ce travail. Wazuh et osquery sont bien plus complets, mais lourds pour un PC de 8~Go. Microsoft Intune et ses équivalents sont payants, hébergés dans le cloud, et cachent ce que nous devons expliquer. Nous avons aussi écarté l'idée d'un serveur qui se connecterait à chaque PC : il lui faudrait partout un compte puissant qui, une fois volé, ouvrirait toutes les machines.
+
+\subsection{Ce que le terminal ne peut pas falsifier}
+
+Nous croyons le terminal le moins possible. Le tableau~\ref{t:confiance} donne la source de chaque information et l'attaque que ce choix évite. Un rapport qui contient un champ en trop, par exemple \code{owner}, est refusé en entier.
+
+\begin{tbl}{Source de chaque information et attaque évitée}{t:confiance}
+\begin{tabularx}{\linewidth}{P{4cm}P{4.6cm}L}\toprule
+Information & Source & Attaque évitée\\\midrule
+Nom du terminal & Son certificat & Se faire passer pour un autre\\
+Date du rapport & L'horloge du collecteur & Faire passer un vieux rapport pour un récent\\
+Propriétaire, révocation & Le registre de l'administrateur & S'attribuer un terminal, annuler sa révocation\\
+Quatre faits de santé & Le terminal & Aucune (section~\ref{s:limites})\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Le silence compte aussi comme un problème. Si l'agent s'arrête, OPA constate que le dernier rapport a plus de 5 minutes et refuse avec la raison \code{stale}.
+
+\subsection{Un espace chiffré de 2 Go sur un PC personnel}
+
+Le PC portable du site C est un vrai ordinateur personnel, dont le disque n'est pas chiffré. Le réinstaller quelques jours avant la remise était trop risqué. Nous avons plutôt créé un espace chiffré de 2~Go, ouvert avec une phrase secrète, qui contient la clé du terminal et les fichiers du navigateur réservé au campus. Des entreprises procèdent de la même façon avec les ordinateurs personnels, en ne protégeant que la partie professionnelle \todo{source}. Le reste du disque n'est pas couvert, et \code{disk\_encrypted} ne parle que de cet espace.
+
+\subsection{Coupure du pare-feu détectée en 3 secondes}\label{s:coupure}
+
+Le 25 décembre 2026, nous avons coupé puis remis le pare-feu du vrai PC. L'extrait~\ref{l:journal} montre que l'agent a signalé la coupure 3 secondes plus tard, et le retour après 26 secondes.
+
+\begin{excerpt}
+\caption{Journaux du PC du site C, le 25 décembre 2026}\label{l:journal}
+\begin{verbatim}
+20:45:20  systemd : Stopped firewalld.service
+20:45:23  agent   : "unhealthy": ["firewall_enabled"], "result": "accepted"
+20:45:57  systemd : Started firewalld.service
+20:46:23  agent   : "unhealthy": [], "result": "accepted"
+\end{verbatim}
+\end{excerpt}
+
+L'écart entre ces deux délais vient du moment où le changement tombe dans le cycle de 30 secondes. En comptant la mise à jour d'OPA, nous estimons le pire cas normal à environ 35 secondes. Le tableau~\ref{t:posture} ajoute deux autres essais.
+
+\begin{tbl}{Essais de posture hors tests unitaires}{t:posture}
+\begin{tabularx}{\linewidth}{LP{5.5cm}}\toprule
+Essai & Résultat\\\midrule
+Pare-feu coupé sur le vrai PC & Rapport accepté 3 s plus tard\\
+Pare-feu remis sur le vrai PC & Rapport accepté 26 s plus tard\\
+Espace chiffré verrouillé, dans une machine virtuelle & Signalé après 20 s\\
+Premier rapport au vrai collecteur, à travers IPsec (27 décembre) & Accepté, aucun fait négatif\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\section{Administration des équipements par TACACS+}\label{s:tacacs}
+
+Les équipements réseau ne passent pas par Envoy. Leurs commandes sont autorisées par TACACS+ et journalisées avec le nom de l'administrateur. Deux comptes ont servi aux essais : \code{noc01} se voit refuser la configuration sur le switch du site A, simulé dans EVE-NG (scénario 20), et \code{itadm01} peut modifier une configuration en labo (scénario 22). Ces essais ont aussi révélé que \code{noc01} pouvait lire des secrets, un défaut corrigé et décrit dans la section~\ref{s:erreurs}.
+
+\todo{configuration du serveur TACACS+ et liste des commandes permises à chaque compte}
+
+\todo{extrait du journal montrant une commande refusée à \code{noc01}}
+
+\section{Prouver les refus}\label{s:tests}
+\subsection{Tests automatiques et 20 règles cassées}\label{s:auto}
+
+Un service en panne refuse lui aussi les requêtes. Pour chaque scénario, nous cherchons donc deux preuves : ce que voit l'utilisateur, et la raison inscrite dans un journal ou sur la page 403. GitHub relance les tests du tableau~\ref{t:auto} à chaque modification.
+
+\begin{tbl}{Tests automatiques, dernier passage le 27 décembre 2026}{t:auto}
+\begin{tabularx}{\linewidth}{Lc}\toprule
+Test & Réussis\\\midrule
+Règles OPA, avec les vrais fichiers de droits et d'adresses & 35 sur 35\\
+Envoy, OPA et collecteur ensemble : accès, refus, faux jeton, faux certificat & 22 sur 22\\
+Collecteur avec OPA : redémarrages, révocation, récupération & 11 sur 11\\
+Collecteur seul : identité, faux rapports, entrées invalides & 18 sur 18\\
+Agent seul & 23 sur 23\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Dans le test d'ensemble, seule la connexion Keycloak est remplacée, le test signant ses propres jetons. Restait à savoir si ces tests détectent vraiment une erreur. Nous avons cassé les règles volontairement, de 20 façons différentes, et un test a échoué à chaque fois.
+
+\subsection{Les 22 scénarios et leur niveau de preuve}
+
+Tous les scénarios du tableau~\ref{t:scenarios} n'ont pas la même force. « Réel » désigne un essai sur les équipements des sites, dans leur configuration finale ou presque. « Labo » utilise les fichiers du projet sur des machines de test ou des conteneurs. « Règle » signifie que seule la règle OPA a été testée, avec une horloge et des données choisies.
+
+\begin{tbl}{État des 22 scénarios au 27 décembre 2026}{t:scenarios}
+\begin{tabularx}{\linewidth}{rLP{4.7cm}l}\toprule
+N\textsuperscript{o} & Scénario & Résultat attendu & Niveau\\\midrule
+1 & Un étudiant ouvre le LMS & 200 & Labo\\
+2 & Un étudiant ouvre la finance & 403 \code{role} & Labo\\
+3 & Le personnel sans deuxième facteur & 403 \code{level} & Labo\\
+4 & Le personnel, toutes conditions réunies & 200 & Labo\\
+5 & Aucun certificat, ou terminal inconnu & 403 \code{device} & Labo\\
+6 & Pare-feu du terminal coupé & 403 \code{posture} & Labo\\
+7 & Agent arrêté depuis plus de 5 minutes & 403 \code{stale} & Règle\\
+8 & Pare-feu coupé pendant la session & 403 au clic suivant & Labo\\
+9 & Un invité vise le réseau des étudiants & Bloqué, journalisé & Réel\\
+10 & Accès direct à une application, sans Envoy & Bloqué & Réel\\
+11 & Compte désactivé dans Keycloak & Refus en 3 minutes au plus & [TODO]\\
+12 & Terminal révoqué & 403 \code{revoked} & Labo\\
+13 & OPA arrêté & 403 partout & Labo\\
+14 & Le personnel sur le PC d'un autre & 403 \code{owner} & Labo\\
+15 & Finance depuis un autre réseau, ou la nuit & 403 \code{zone}, \code{hours} & Labo\\
+16 & Même utilisateur, même PC, sites B et C & Même décision & Règle\\
+17 & Écoute du lien entre les sites & Seulement du trafic chiffré & Réel\\
+18 & Tunnel IPsec coupé & Rien ne passe en clair & Labo\\
+19 & Un étudiant lit le dossier d'un autre & 403 \code{ownership} & Labo\\
+20 & \code{noc01} veut configurer un équipement & Refusé, journalisé & Réel\\
+21 & Un étudiant tente SSH vers un routeur & Bloqué, journalisé & [TODO]\\
+22 & \code{itadm01} change une configuration & Accepté, journalisé & Labo\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Quatre scénarios ont été joués en conditions réelles, quatorze en labo et deux au niveau de la règle. Deux restent à faire. Pour le 21, le SSH d'un étudiant vers les \emph{switchs} des sites A et B est déjà bloqué en labo ; il manque l'essai vers le routeur.
+
+\subsection{Trois preuves relevées sur les sites}\label{s:preuves}
+
+Pour le scénario 9, l'invité \code{10.3.50.10} envoie un ping à l'étudiant \code{10.3.20.10}, sur le site C. Le ping expire, et le routeur note chaque paquet refusé par la règle par défaut de la zone des étudiants (figure~\ref{f:vyos}).
+
+\begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{img/journal-vyos.png}
+\caption{Journal de VyOS-C : paquets de l'invité refusés}\label{f:vyos}\end{figure}
+
+Le 27 décembre, les tunnels étaient ouverts entre les vrais sites, à travers Internet. Nous avons écouté l'interface WireGuard de la passerelle pendant des pings du site B vers les sites A et C (scénario 17). La figure~\ref{f:tunnels} compte 47 paquets ESP, 3 paquets IKE et aucune adresse du campus lisible.
+
+\begin{figure}[htbp]\centering\includegraphics[width=.88\linewidth]{img/tunnels.png}
+\caption{Tunnels ouverts et trafic chiffré, vus du site B}\label{f:tunnels}\end{figure}
+
+Le scénario 10 vérifie qu'on ne peut pas éviter Envoy. Depuis le PC étudiant du site B, \code{lms.campus.internal} mène à la page de connexion avec un certificat valide, alors que l'adresse directe de l'application, \code{10.1.70.10:8001}, ne répond pas (figure~\ref{f:envoy}). Le même jour, depuis le site C, les 11 ports testés vers le site A étaient ouverts ou fermés comme prévu.
+
+\begin{figure}[htbp]\centering\includegraphics[width=.88\linewidth]{img/envoy.png}
+\caption{Page de connexion par Envoy, puis échec de l'accès direct}\label{f:envoy}\end{figure}
+
+\subsection{Quatre erreurs révélées par les tests}\label{s:erreurs}
+
+Le tableau~\ref{t:erreurs} rassemble les défauts trouvés en testant. Le deuxième n'était pas dans le réseau mais dans notre propre test, ce qui nous a appris à chercher la cause avant de toucher à la configuration. Le troisième avait échappé aux tests unitaires et n'est apparu que sur un vrai système.
+
+\begin{tbl}{Erreurs trouvées et corrections}{t:erreurs}
+\begin{tabularx}{\linewidth}{P{5cm}LP{4.2cm}}\toprule
+Erreur & Comment elle a été trouvée & Correction\\\midrule
+\code{noc01} pouvait lire des secrets avec \code{show derived-config} & Essai de commandes proches de celles interdites & Commande refusée\\
+Une page de 300 ko s'arrêtait à 65 ko & Trois téléchargements complets avec un autre outil & Test corrigé, puis 31 vérifications sur 31\\
+L'agent annonçait un pare-feu éteint alors qu'il fonctionnait & Essai sur un vrai système & Compte fixe au lieu d'un compte temporaire\\
+Le site C ne joignait pas le site A malgré le tunnel & Lecture du journal du pare-feu & Règles de la dernière étape rechargées\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Dans les deux derniers cas, l'erreur fermait l'accès au lieu de l'ouvrir, comme on l'attend d'un refus par défaut. Le premier est plus grave, car il laissait lire des secrets.
+
+\section{Coût et limites de la maquette}\label{s:cout}
+\subsection{0,6 ms pour décider, 94 ms entre B et A}\label{s:perf}
+
+Les trois sites utilisent des connexions Internet ordinaires et des équipements virtualisés. Tout le trafic entre eux passe par le PC du site C, un portable de 8~Go (Intel Core i5-1135G7) dont le débit montant est d'environ 2~Mbit/s. Sur un tel lien, le débit dépend surtout de la connexion du domicile, et nous comparons donc les délais du tableau~\ref{t:mesures}. Ils décrivent notre maquette et ne se transposent pas à un campus réel.
+
+\begin{tbl}{Premières mesures de délai}{t:mesures}
+\begin{tabularx}{\linewidth}{LP{4.6cm}P{3.6cm}}\toprule
+Mesure & Résultat & Échantillon\\\midrule
+Aller-retour de C vers A, dans IPsec & 49 ms en moyenne (43 à 75) & Quelques essais\\
+Aller-retour de B vers C, dans IPsec & 43 ms en moyenne (38 à 47) & 3 pings\\
+Aller-retour de B vers A, dans IPsec & 94 ms en moyenne (86 à 106) & 3 pings\\
+Première réponse d'Envoy, du site C, en HTTPS & 190 à 290 ms & 6 noms\\
+Temps de décision d'OPA & 0,6 ms (médiane) & 18 décisions, en labo\\\bottomrule
+\end{tabularx}\end{tbl}
+
+La décision d'OPA prend moins d'une milliseconde, contre plus de quarante pour un aller-retour entre deux sites. C'est la position du hub qui se paie. Entre B et A, chaque paquet traverse deux connexions Internet : les 43~ms de B vers C et les 49~ms de C vers A font 92~ms, tout près des 94~ms mesurées.
+
+Ces échantillons restent trop petits pour conclure. Le tableau~\ref{t:p95} prévoit des séries plus longues, où l'écart entre deux lignes donnera le coût d'une couche. Le p50 est la médiane, et le p95 le temps que 95~\% des requêtes ne dépassent pas.
+
+\begin{tbl}{Mesures à compléter}{t:p95}
+\begin{tabularx}{\linewidth}{Lccc}\toprule
+Mesure & Répétitions & p50 & p95\\\midrule
+WireGuard seul, passerelle à passerelle & 30 & [TODO] & [TODO]\\
+Routeur à routeur, hors IPsec & 30 & [TODO] & [TODO]\\
+Réseau à réseau, dans IPsec & 30 & [TODO] & [TODO]\\
+Application sans Envoy (règle de test) & 200 & [TODO] & [TODO]\\
+Application par Envoy, avec jeton et OPA & 200 & [TODO] & [TODO]\\
+Requête refusée par OPA & 200 & [TODO] & [TODO]\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\subsection{Menaces STRIDE et pannes}\label{s:menaces}
+
+Nous avons parcouru les six familles de menaces de STRIDE~\cite{stride}. Le tableau~\ref{t:stride} donne un exemple et une protection pour chacune. Le déni de service est la moins bien couverte : le blocage des comptes n'arrête que les essais de mots de passe.
+
+\begin{tbl}{Menaces étudiées et protections}{t:stride}
+\begin{tabularx}{\linewidth}{P{3.5cm}P{4.4cm}L}\toprule
+Menace & Exemple & Protection\\\midrule
+Usurpation d'identité & Mot de passe volé & Deuxième facteur et certificat du terminal pour les ressources sensibles\\
+Falsification & Jeton ou rapport modifié & Signature vérifiée par Envoy ; TLS mutuel et champs stricts dans le collecteur\\
+Répudiation & « Ce n'est pas moi » & Décisions d'OPA et commandes TACACS+ journalisées avec le nom\\
+Fuite d'information & Écoute entre deux sites & IPsec AES-256-GCM ; jetons retirés des journaux\\
+Déni de service & Essais répétés de mots de passe & Blocage temporaire du compte après 5 échecs ; protection limitée pour le reste\\
+Élévation de privilèges & Un étudiant vise la finance & Rôle, propriétaire, zone et refus par défaut\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Les pannes du tableau~\ref{t:pannes} coupent l'accès sans l'ouvrir, avec une réserve pour le collecteur : tant qu'il est arrêté, une nouvelle révocation n'arrive pas jusqu'à OPA, et les cours restent ouverts au terminal concerné.
+
+\begin{tbl}{Effet de la panne de chaque composant}{t:pannes}
+\begin{tabularx}{\linewidth}{P{3cm}L}\toprule
+Panne & Effet\\\midrule
+OPA & Tout est refusé\\
+Collecteur & Les applications sensibles se ferment après 5 minutes ; les cours restent ouverts\\
+Keycloak & Plus de nouvelle connexion ; les jetons déjà émis durent 3 minutes\\
+Tunnel IPsec & Le site est coupé, sans passage en clair\\
+PC du hub & Les sites ne communiquent plus\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\subsection{Le terminal reste juge de son état}\label{s:limites}
+
+Plusieurs limites tiennent à la taille de la maquette. Keycloak, OPA, Envoy et le hub n'existent qu'en un exemplaire, et faute d'une quatrième machine, le hub est aussi le PC du personnel du site C. Des copies de Keycloak et d'OPA réduiraient l'effet des pannes du tableau~\ref{t:pannes}. La page 403 affiche la raison du refus, ce qui aide la démonstration, mais un vrai site en dirait moins à un attaquant.
+
+D'autres concernent les secrets et leur durée de vie. Les tunnels IPsec utilisent des clés partagées, là où des certificats seraient préférables. TACACS+ masque ses échanges avec un procédé ancien, basé sur MD5~\cite{tacacs} ; entre les sites, IPsec le protège, et une version sur TLS~1.3 est désormais normalisée~\cite{tacacstls}. La révocation d'un compte peut attendre 3 minutes, le temps qu'expire son jeton, alors que celle d'un terminal prend environ 2 secondes.
+
+La faiblesse principale se trouve dans la dernière ligne du tableau~\ref{t:confiance}. Le nom, la date et le propriétaire viennent de sources que le terminal ne contrôle pas, mais les quatre faits de santé viennent de lui. Un attaquant administrateur du PC peut donc envoyer un faux rapport, et OPA l'acceptera. Une puce TPM et l'attestation à distance répondraient à ce problème ; sans elles, la posture détecte un poste mal entretenu, pas un poste dont l'attaquant a pris le contrôle.
+
+\FloatBarrier
+\input{bib}
+\end{document}

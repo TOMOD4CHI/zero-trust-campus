@@ -1,0 +1,9 @@
+# Made by latexmk. The finished PDFs are in report/
+*.aux
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.pdf

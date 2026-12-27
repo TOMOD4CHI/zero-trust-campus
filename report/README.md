@@ -10,7 +10,19 @@
 |---|---|
 | `rapport_fr.pdf` | The report, in French |
 | `report_en.pdf` | The same report, in English |
+| `latex_sources/` | Their source: one `.tex` per language, with the shared preamble, figures and references |
 | `site-a/` | Baha's first report on Site A, from 25 December. Older than the current router, rules and posture |
+
+## Edit and build
+
+Change **both** languages, `rapport_fr.tex` and `report_en.tex`, then from `report/latex_sources/`:
+
+```
+latexmk -pdf rapport_fr.tex report_en.tex
+cp rapport_fr.pdf report_en.pdf ..
+```
+
+Overleaf works too: upload the content of the folder.
 
 ## Remaining parts
 
