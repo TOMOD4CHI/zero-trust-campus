@@ -122,7 +122,16 @@ If the ping to the hub fails, compare the public keys first: WireGuard ignores a
 
 The [screenshot of the 31 checks](../tests/evidence/eve_ng_wireguard_setup/stage3_checks.png) is from an earlier run of the same script, when the Site A lab router still had WireGuard inside. The run with both gateways gave the same result.
 
-**Not tested yet:** Baha's and Frozedy's PCs over the Internet, the real Envoy and collector (a small web server played them), the tunnel between Sites B and C, and Site C after a restart of the laptop. The three-router IPsec test of 25 December is in [tests/evidence/f3-ipsec](../tests/evidence/f3-ipsec/).
+**Tested on 27 December 2026 from Site B, over the Internet:**
+
+| Check | Result |
+|---|---|
+| IPsec from VyOS-B to Sites A and C | Both `up`, `AES_GCM_16_256` ([screenshot](../tests/evidence/f3-wireguard/1-tunnels-and-wire.png)) |
+| `10.2.10.1` pings `10.3.10.1` and `10.1.10.1` | 3 of 3 each |
+| `tcpdump` on `wg0` | Only ESP and IKE, no `10.1`, `10.2` or `10.3` address |
+| Student PC in VLAN 20 opens `https://lms.campus.internal` | The Keycloak login page ([screenshot](../tests/evidence/g2-site-b/1-lms-login-page.png)) |
+
+**Not tested yet:** a login from Site B, the real collector, and Site C after a restart of the laptop. The three-router IPsec test of 25 December is in [tests/evidence/f3-ipsec](../tests/evidence/f3-ipsec/).
 
 ## Why Windows does not carry the tunnel
 
