@@ -63,12 +63,22 @@ systemctl disable --now unattended-upgrades apt-daily.timer apt-daily-upgrade.ti
    firewall-cmd --reload
    ```
 
-2. libvirt, in both directions, because `campus-wan` is an isolated network. **These two lines are lost at every restart:**
+2. libvirt, in both directions, because `campus-wan` is an isolated network. Shut down the EVE-NG VM, then `virsh net-edit campus-wan` and add this line under `<uuid>`. libvirt then leaves this network to the other firewalls:
 
+   ```xml
+   <forward mode='open'/>
    ```
-   iptables -I FORWARD -i wg0 -o virbr-cwan -d 172.16.3.2 -j ACCEPT
-   iptables -I FORWARD -i virbr-cwan -o wg0 -s 172.16.3.2 -j ACCEPT
-   ```
+
+   Also add `zone='libvirt'` inside the `<bridge ...>` line, so that the card always gets its firewalld zone. Then `virsh net-destroy campus-wan` and `virsh net-start campus-wan`.
+
+**GNOME disconnects the tunnel at a restart** if NetworkManager manages it. Create `/etc/NetworkManager/conf.d/90-ztc.conf`, then `systemctl reload NetworkManager`:
+
+```
+[keyfile]
+unmanaged-devices+=interface-name:wg0,interface-name:virbr-cwan
+```
+
+All of this survives a restart of the laptop, checked on 27 December.
 
 `ztc-hub.nft` still decides: only ping and IPsec pass.
 
@@ -132,7 +142,9 @@ The [screenshot of the 31 checks](../tests/evidence/eve_ng_wireguard_setup/stage
 | `tcpdump` on `wg0` | Only ESP and IKE, no `10.1`, `10.2` or `10.3` address |
 | Student PC in VLAN 20 opens `https://lms.campus.internal` | The Keycloak login page ([screenshot](../tests/evidence/g2-site-b/1-lms-login-page.png)) |
 
-**Not tested yet:** a login from Site B, the real collector, and Site C after a restart of the laptop. The three-router IPsec test of 25 December is in [tests/evidence/f3-ipsec](../tests/evidence/f3-ipsec/).
+**From Site C, the same day:** the agent's reports reach the real collector, and `admin01` opens records ([evidence](../tests/evidence/scenario_03/)).
+
+**Not tested yet:** a login from Site B. The three-router IPsec test of 25 December is in [tests/evidence/f3-ipsec](../tests/evidence/f3-ipsec/).
 
 ## Why Windows does not carry the tunnel
 

@@ -67,4 +67,4 @@ Finance also needs the staff network (VLAN 40) and office hours.
 
 ## Not done yet
 
-- The server certificate comes from a temporary CA made by `setup.sh`.
+- `setup.sh` makes a temporary CA and server certificate. On the real `zt-core`, one signed by the group CA has replaced it: do the same on a new installation (see [pki](../pki/README.md)).

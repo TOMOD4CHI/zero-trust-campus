@@ -38,7 +38,7 @@ The first schedule started on 17 December. This one starts on 22 December and as
 | S5 | TACACS+ server config, two roles | 25 | | A test client logs in as `itadm01` and `noc01` |
 | S6 | Site C and laptop bridge | 27 | F2, F3, B4 | The laptop opens LMS from Site C; home Internet still works |
 | S7 | Scenario scripts, evidence run | 28 | G2 | Every scenario has a result and a log line |
-| S8 | Performance measurements | 29 | G3 | Raw results saved with hardware and network conditions |
+| S8 | Performance measurements. Cost of Envoy and OPA: measured. **Between sites: dropped,** the hub's 2 Mbit/s home upload would be measured, not our architecture | | | Report, section 9.1 |
 
 ### Baha
 
@@ -66,7 +66,7 @@ The first schedule started on 17 December. This one starts on 22 December and as
 
 | ID | Chapter | Owner | Draft | Final |
 |---|---|---|---|---|
-| R1 | Introduction, policies, posture, tests, performance | Shino | 28 | 30 |
+| R1 | Introduction, policies, posture, tests, performance, limits | Shino | 28 | 30 |
 | R2 | Identity, Envoy, apps, logs | Baha | 28 | 30 |
 | R3 | Network, IPsec, firewall, TACACS+ | Frozedy | 28 | 30 |
 

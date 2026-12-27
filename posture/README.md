@@ -45,7 +45,7 @@ docker compose up -d
 
 OPA's port has no password, and anyone who reaches it can rewrite the facts. So OPA is alone on the internal network `policy`, which only the collector joins. Envoy reaches it from the host. Never publish that port.
 
-**Firewalls:** the managed devices need TCP 8443 to `10.1.60.20`. Without it no report arrives, and sensitive applications answer 403. Sites A and C allow it. **Still to add in Site B (F6).**
+**Firewalls:** the managed devices need TCP 8443 to `10.1.60.20`. Without it no report arrives, and sensitive applications answer 403. The three sites allow it, in their stage 3.
 
 ## Agent, on each PC that opens records, finance or netmgmt
 

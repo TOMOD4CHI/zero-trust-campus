@@ -341,7 +341,7 @@ Envoy's filter chain: `oauth2` (browser login) → `jwt_authn` (token check) →
 
 > **Concept — Certificate Authority (CA):** an entity that signs certificates. Our *lab CA* signs one certificate per device; anything signed by it can be verified as "one of our devices".
 
-- **Agent** (Python, on the laptop and Linux endpoints) reports every 60 s over mTLS: firewall active, LUKS encryption, security agent running, pending updates, current IP.
+- **Agent** (Python, on the laptop and Linux endpoints) reports every 30 s over mTLS: firewall active, encrypted storage, security agent running, updates done. The collector reads the IP from the connection.
 - **Collector** (Python, standard library only) takes the device ID **from the certificate, not the JSON**, so a device can't claim to be another. It pushes the facts to OPA and offers `register` / `revoke` / `flag` admin actions.
 - **OPA computes freshness itself**, so a silent agent becomes "stale" automatically.
 - **Stated limitation:** posture is self-reported. Production systems use MDM/EDR and TPM hardware attestation.
@@ -524,6 +524,8 @@ Suricata (eve.json) ───────────┘            ├─ L1: r
 ## 12. Performance and security analysis
 
 > **In one line:** measure the cost of each layer separately, then argue security from the scenario results and an honest list of limitations.
+
+> **State on 27 December:** the cost of Envoy and OPA is measured inside Site A (report, section 9.1). The network measurements between sites are dropped: everything the hub sends shares its ~2 Mbit/s home upload, so they would describe that link.
 
 **Network** (ping + `iperf3`, 30 runs each): gateway↔gateway over WireGuard → VyOS↔VyOS WAN → campus↔campus over IPsec+WireGuard. The difference between steps is the cost of each layer. All traffic between sites crosses the hub's ~2 Mbps upload, so throughput between sites measures that link, not the cost of the tunnels. Compare the layers on latency.
 

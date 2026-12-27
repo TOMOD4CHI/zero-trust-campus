@@ -6,7 +6,7 @@ sequenceDiagram
   participant O as OPA
   C->>D: Device certificate, once
   Note over P: Admin registers device and owner
-  loop Every 60 seconds
+  loop Every 30 seconds
     D->>P: Health report over mutual TLS
     P->>P: Device ID from the certificate, not the report
     P->>O: Update record and last_seen

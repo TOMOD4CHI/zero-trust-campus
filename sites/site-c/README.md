@@ -6,7 +6,7 @@
 
 **Tasks:** S6 in [the plan](../../docs/plan.md)
 
-**State:** the VLANs and their isolation work in EVE-NG, and the laptop is a staff PC in VLAN 40. Still to do: IPsec with the real other sites, then opening LMS from the laptop.
+**State on 27 December:** stages 1 to 3 run with the real Sites A and B through IPsec. The laptop is a staff PC in VLAN 40, and `admin01` opens records from it. Stage 4, the time server, is not loaded yet.
 
 | File | Use |
 |---|---|
