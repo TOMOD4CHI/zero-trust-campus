@@ -58,7 +58,7 @@ Take a screenshot of the counter **before and after** each attack.
 | VLAN hardening | None: read the setting | Native VLAN 999, negotiation off | `show interfaces e0/0 switchport` |
 | `login block-for` | Three wrong passwords over SSH | `Quiet-Mode` | `show login` |
 
-Evidence of Site C: [port security](../tests/evidence/port_security/) and [DHCP snooping](../tests/evidence/dhcp_snooping/).
+Evidence of Site C: [port security](../tests/evidence/port_security/), [DHCP snooping](../tests/evidence/dhcp_snooping/) and [VLAN hardening](../tests/evidence/vlan_hardening/).
 
 Put the normal settings back after each one. For Site B, `status` gives the three counters.
 

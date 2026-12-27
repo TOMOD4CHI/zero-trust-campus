@@ -499,11 +499,11 @@ N\textsuperscript{o} & Scénario & Résultat attendu & Niveau\\\midrule
 18 & Tunnel IPsec coupé & Rien ne passe en clair & Labo\\
 19 & Un étudiant lit le dossier d'un autre & 403 \code{ownership} & Labo\\
 20 & \code{noc01} veut configurer un équipement & Refusé, journalisé & Réel\\
-21 & Un étudiant tente SSH vers un routeur & Bloqué, journalisé & [TODO]\\
+21 & Un étudiant tente SSH vers un routeur & Bloqué, journalisé & Réel\\
 22 & \code{itadm01} change une configuration & Accepté, journalisé & Labo\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Quatre scénarios ont été joués en conditions réelles, quinze en labo et deux au niveau de la règle. Il reste le 21 : le SSH d'un étudiant vers les \emph{switchs} des sites A et B est déjà bloqué en labo ; il manque l'essai vers le routeur.
+Cinq scénarios ont été joués en conditions réelles, quinze en labo et deux au niveau de la règle. Pour le 21, le PC étudiant du site C, une petite machine simulée, envoie le premier paquet d'une connexion SSH à son routeur, \code{10.3.20.1}. Les cinq tentatives expirent, et VyOS-C note les paquets rejetés par la règle qui n'autorise que le ping.
 
 \subsection{Trois preuves relevées sur les sites}\label{s:preuves}
 

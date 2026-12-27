@@ -495,11 +495,11 @@ No. & Scenario & Expected result & Level\\\midrule
 18 & IPsec tunnel cut & Nothing passes in clear & Lab\\
 19 & A student reads another's record & 403 \code{ownership} & Lab\\
 20 & \code{noc01} tries to configure a device & Denied, logged & Real\\
-21 & A student tries SSH to a router & Blocked, logged & [TODO]\\
+21 & A student tries SSH to a router & Blocked, logged & Real\\
 22 & \code{itadm01} changes a configuration & Accepted, logged & Lab\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Four scenarios were run in real conditions, fifteen in the lab and two at rule level. Only number 21 remains: a student's SSH to the switches of sites A and B is already blocked in the lab; the trial against the router is missing.
+Five scenarios were run in real conditions, fifteen in the lab and two at rule level. For number 21, the site C student PC, a small simulated machine, sends the first packet of an SSH connection to its router, \code{10.3.20.1}. All five attempts time out, and VyOS-C logs the packets dropped by the rule that only allows ping.
 
 \subsection{Three proofs captured on the sites}\label{s:preuves}
 
