@@ -9,3 +9,5 @@ Envoy answers 302 to the login page. Keycloak's log: REFRESH_TOKEN_ERROR, reason
 then LOGIN_ERROR, error="user_disabled", with the right password.
 
 tests/scenario-11.sh, one page every 5 s: access lost after 169 s, account enabled again at the end.
+
+Real zt-core, same day, 20:18: access lost after 170 s, 31 pages opened before. See real-zt-core.png (UTC time).

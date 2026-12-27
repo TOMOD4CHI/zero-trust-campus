@@ -188,7 +188,9 @@ Token age when disabled & Denied after & Total\\\midrule
 122 s & 57 s & 179 s\\\bottomrule
 \end{tabular}\end{tbl}
 
-The total stays close to 180 seconds. The delay therefore depends only on how long the token had left to live. When it expires, Envoy asks for a renewal, and Keycloak refuses with the reason \code{User disabled}. The user goes back to the login page, which rejects their correct password as well. In an emergency, revoking the device works much faster (Section~\ref{s:limites}).
+We then repeated the trial on the real server of site A, on 27 December at 20:18, with a browser reloaded by hand. \code{stu02} lost access after 170 seconds, and 31 pages had still opened in the meantime.
+
+In the lab, the total stays close to 180 seconds. The delay therefore depends only on how long the token had left to live. When it expires, Envoy asks for a renewal, and Keycloak refuses with the reason \code{User disabled}. The user goes back to the login page, which rejects their correct password as well. In an emergency, revoking the device works much faster (Section~\ref{s:limites}).
 
 \section{The access decision in OPA}\label{s:opa}
 \subsection{From Envoy to OPA, on every request}
@@ -485,7 +487,7 @@ No. & Scenario & Expected result & Level\\\midrule
 8 & Firewall switched off during the session & 403 at the next click & Lab\\
 9 & A guest targets the student network & Blocked, logged & Real\\
 10 & Direct access to an application, without Envoy & Blocked & Real\\
-11 & Account disabled in Keycloak & Denied within 3 minutes & Lab\\
+11 & Account disabled in Keycloak & Denied within 3 minutes & Real\\
 12 & Revoked device & 403 \code{revoked} & Lab\\
 13 & OPA stopped & 403 everywhere & Lab\\
 14 & Staff on someone else's PC & 403 \code{owner} & Lab\\
@@ -499,7 +501,7 @@ No. & Scenario & Expected result & Level\\\midrule
 22 & \code{itadm01} changes a configuration & Accepted, logged & Lab\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Five scenarios were run in real conditions, fifteen in the lab and two at rule level. For number 21, the site C student PC, a small simulated machine, sends the first packet of an SSH connection to its router, \code{10.3.20.1}. All five attempts time out, and VyOS-C logs the packets dropped by the rule that only allows ping.
+Six scenarios were run in real conditions, fourteen in the lab and two at rule level. For number 21, the site C student PC, a small simulated machine, sends the first packet of an SSH connection to its router, \code{10.3.20.1}. All five attempts time out, and VyOS-C logs the packets dropped by the rule that only allows ping.
 
 \subsection{Three proofs captured on the sites}\label{s:preuves}
 
