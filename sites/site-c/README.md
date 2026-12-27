@@ -14,6 +14,7 @@
 | `vyos-c.stage1.txt` | Router: VLANs, zones, default deny |
 | `vyos-c.stage2.example` | Router: IPsec tunnels, to load after stage 1 with the real keys |
 | `vyos-c.stage3.txt` | Router: what Site C may reach in the datacenter, to load after stage 2 |
+| `vyos-c.stage4.txt` | Router: the campus time server, to load after stage 3 |
 | `sw-c.txt` | Cisco IOL L2 switch |
 | `sw-c.security.txt` | Its protections, to load after it. See [switch security](../../docs/switch-security.md) |
 

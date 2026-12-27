@@ -41,7 +41,7 @@ sudo docker compose up -d --force-recreate envoy
 
 The apps run on their own server, `10.1.70.10`: start them first (see [apps](../apps/README.md)).
 `docker-compose.override.yml` sends the logs to the log server, `10.1.90.10`.
-The campus DNS, `10.1.60.53`, has its own installer: see [dns](dns/README.md).
+The campus DNS, `10.1.60.53`, has its own installer: see [dns](dns/README.md). So does the time server, `10.1.60.123`: see [ntp](ntp/README.md).
 The OPA rules are in [policies/opa](../policies/opa/README.md). `opa-dev/config.yaml` only gives the path and port that Envoy calls.
 
 ## Check
@@ -62,6 +62,8 @@ The `curl` must list the registered devices.
 | `admin01` on `ADMIN-PC-01`, healthy | `https://records.campus.internal` | OTP asked, then page opens |
 
 Finance also needs the staff network (VLAN 40) and office hours.
+
+**Give a test account to a teammate:** `sudo bash comptes.sh stu01 admin01` gives each one its own new password and forgets the old phone code. Until then, all the accounts share one password.
 
 ## Not done yet
 

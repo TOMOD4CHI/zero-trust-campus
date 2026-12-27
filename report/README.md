@@ -33,16 +33,11 @@ Each one is marked `[TODO]` in the reports. Drafts are due on 28 December, the f
 | 2. VyOS and IPsec | Addressing plan and VLANs of each site | Frozedy |
 | 2 | Extract of the VyOS zones, with the default deny rule | Frozedy |
 | 2 | IPsec settings and WireGuard gateway configuration | Frozedy |
-| 3. Keycloak | Realm, and the clients `campus-std` and `campus-high` | Baha |
-| 3 | What a token contains: role, login level, student number | Baha |
-| 3 | The 13 login cases one by one, and scenario 11 (disabled account) | Baha |
-| No section yet | Envoy, the five applications and the log server, part of R2 | Baha |
 | 6. TACACS+ | Server configuration and the commands each account may run | Frozedy, with Shino |
-| 6 | Log lines showing a command refused to `noc01` | Frozedy, with Baha: the switch is at Site A |
 | 2.1 | Switch protections of Sites A and B (Site C is written): port security, VLAN hardening, DHCP snooping, and `login block-for` at Site A. **Only those proven on the real switch**, with the screenshot of the blocked attack. The others go in the limits. Facts: [switch security](../docs/switch-security.md) | Baha and Frozedy, Shino edits |
-| 7. Tests | Scenario 21: SSH from a student PC to a router | Frozedy |
+| 8. Tests | Scenario 21: SSH from a student PC to a router | Frozedy |
 | 5.4 | A source for the encrypted work space on personal computers | Shino |
-| 8.1 | The measurements of table 18 | Shino, with both |
+| 9.1 | The measurements, table "Mesures à compléter" | Shino, with both |
 | Cover | Names of the authors | Everyone |
 
 Never show a password, a key or a public IP in the text or in a screenshot.

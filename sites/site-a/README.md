@@ -20,7 +20,7 @@ VyOS and the servers run in VMware, beside EVE-NG, so Windows Memory Integrity c
 
 ## Deploy
 
-- VyOS-A: load `vyos-a.stage1.txt`, then `vyos-a.stage2.example` with the real IPsec keys, then `vyos-a.stage3.txt`. Each time: `configure`, paste, `compare`, `commit`, `save`.
+- VyOS-A: load `vyos-a.stage1.txt`, then `vyos-a.stage2.example` with the real IPsec keys, then `vyos-a.stage3.txt`, then `vyos-a.stage4.txt` (time). Each time: `configure`, paste, `compare`, `commit`, `save`.
   Router already in use: add the fifth card (VMnet14, `eth4`) and type `delete firewall` before stage 1.
 - `switch.cfg.example`: replace `CHANGE_ME_*` first.
 - `sw-a.security.txt`: the switch protections, to load after it. See [switch security](../../docs/switch-security.md).

@@ -66,7 +66,7 @@ Le tableau~\ref{t:cdc} associe chaque demande du cahier des charges à notre ré
 Demande & Réponse & Section\\\midrule
 Authentification centralisée, cinq types d'utilisateurs & Keycloak, un rôle par type d'utilisateur ; TACACS+ pour les équipements & \ref{s:keycloak}, \ref{s:tacacs}\\
 Authentification forte pour les ressources sensibles & Mot de passe et code à usage unique pour les dossiers, la finance et la gestion du réseau & \ref{s:keycloak}\\
-Contrôle d'accès basé sur les rôles & Matrice d'accès lue par OPA & \ref{s:opa}\\
+Contrôle d'accès basé sur les rôles & Matrice d'accès lue par OPA, appliquée par Envoy & \ref{s:opa}, \ref{s:envoy}\\
 Identité, état du terminal et contexte & Certificat par terminal, agent de posture, zone et heure & \ref{s:opa}, \ref{s:terminaux}\\
 Infrastructure segmentée et sécurisée & VLAN, pare-feu en refus par défaut, IPsec & \ref{s:reseau}\\
 Tests et scénarios de validation & 22 scénarios & \ref{s:tests}\\
@@ -104,13 +104,95 @@ Durcissement des VLAN & Passer dans un autre VLAN par le \emph{trunk} & Réglage
 
 \section{Comptes et second facteur dans Keycloak}\label{s:keycloak}
 
-Keycloak connaît un rôle par type d'utilisateur, avec au moins un compte de test pour chacun. Un mot de passe suffit pour les cours, alors que les dossiers, la finance et la gestion du réseau demandent en plus un code à usage unique. Un compte est bloqué temporairement après 5 échecs, et un jeton déjà émis reste valable 3 minutes au plus. Un essai avec un vrai Keycloak a donné 13 cas conformes sur 13.
+Keycloak est le seul endroit du campus où l'on saisit un mot de passe. Il vérifie l'identité, demande un code quand l'application est sensible, puis signe un jeton que les autres composants savent contrôler. Il ne dit jamais si l'accès est accordé : cette décision revient à OPA (section~\ref{s:opa}).
 
-\todo{configuration du realm et des clients \code{campus-std} et \code{campus-high}}
+\subsection{Cinq rôles et deux niveaux de connexion}
 
-\todo{contenu d'un jeton : rôle, niveau de connexion, numéro d'étudiant}
+Le \emph{realm} \code{campus} contient un groupe par type d'utilisateur, et chaque groupe donne un seul rôle (tableau~\ref{t:comptes}). Personne ne peut créer son propre compte. Les administrateurs du réseau ont en plus un compte TACACS+ pour les équipements (section~\ref{s:tacacs}).
 
-\todo{détail des 13 cas testés et résultat du scénario 11, compte désactivé}
+\begin{tbl}{Comptes de test et rôles dans Keycloak}{t:comptes}
+\begin{tabularx}{\linewidth}{LP{3.4cm}P{3.6cm}}\toprule
+Type d'utilisateur & Rôle & Comptes de test\\\midrule
+Étudiants & \code{STUDENT} & \code{stu01}, \code{stu02}\\
+Enseignants & \code{FACULTY} & \code{prof01}\\
+Invités & \code{GUEST} & \code{guest01}\\
+Personnel administratif & \code{ADMIN\_STAFF} & \code{admin01}\\
+Administrateurs IT & \code{IT\_ADMIN} & \code{itadm01}\\\bottomrule
+\end{tabularx}\end{tbl}
+
+La connexion a deux niveaux. Le niveau \code{silver} correspond au mot de passe, et le niveau \code{gold} ajoute un code à usage unique, calculé par une application sur le téléphone. À sa première demande de code, l'utilisateur enregistre son téléphone en scannant une image. Les applications sont réparties entre deux clients OIDC~\cite{oidc} : \code{campus-std} pour les cours, et \code{campus-high} pour les dossiers, la finance et la gestion du réseau. Keycloak refuse au second tout niveau inférieur à \code{gold} (extrait~\ref{l:realm}). Un étudiant qui consulte ses cours ne tape donc jamais de code, et un membre du personnel n'en tape un qu'au moment d'ouvrir une application sensible.
+
+\begin{excerpt}
+\caption{Réglages du realm et des deux clients (\texttt{campus-realm.json})}\label{l:realm}
+\begin{verbatim}
+"accessTokenLifespan": 180,        "ssoSessionIdleTimeout": 1800,
+"bruteForceProtected": true,       "failureFactor": 5,
+"attributes": { "acr.loa.map": "{\"silver\": \"1\", \"gold\": \"2\"}" }
+
+campus-std :  "default.acr.values": "silver"
+campus-high:  "default.acr.values": "gold",  "minimum.acr.value": "gold"
+\end{verbatim}
+\end{excerpt}
+
+Les deux clients utilisent le flux \emph{Authorization Code} avec PKCE~\cite{pkce}. L'autre méthode, où l'application reçoit elle-même le mot de passe, est désactivée. Les secrets des clients sont tirés au hasard à l'installation et restent sur le serveur, jamais dans Git. Enfin, la console d'administration n'est pas ouverte aux utilisateurs : Envoy répond 403 aux adresses \code{/admin} et \code{/realms/master}, et il faut un tunnel SSH vers le serveur pour y accéder.
+
+\subsection{Un jeton de 3 minutes pour décrire l'utilisateur}
+
+Après la connexion, Keycloak signe un jeton JWT. L'extrait~\ref{l:jeton} montre les champs utiles de celui de \code{stu01} lors d'un essai. OPA lit le nom (\code{preferred\_username}), le rôle, le niveau de connexion (\code{acr}) et le numéro d'étudiant. Envoy contrôle l'émetteur, le destinataire (\code{aud}), la signature et la date de fin.
+
+\begin{excerpt}
+\caption{Champs utiles d'un jeton de \texttt{stu01}, relevé en labo}\label{l:jeton}
+\begin{verbatim}
+{ "iss": "https://auth.campus.internal/realms/campus",
+  "aud": "campus-high",   "preferred_username": "stu01",
+  "acr": "gold",          "realm_access": { "roles": ["STUDENT"] },
+  "student_id": "S001",   "iat": 1798396478,   "exp": 1798396658 }
+\end{verbatim}
+\end{excerpt}
+
+Le numéro d'étudiant vient de Keycloak et se trouve dans la partie signée. L'étudiant ne peut donc pas le changer pour lire le dossier d'un autre. De même, un jeton émis pour les cours ne sert pas à la finance, puisque son destinataire n'est pas le même.
+
+La durée de 180 secondes est un compromis. Un jeton signé reste valable jusqu'à sa fin, même si le compte vient d'être fermé. Plus il est court, plus ce délai est faible, mais plus Envoy sollicite Keycloak pour le renouveler. Ce renouvellement est invisible pour l'utilisateur tant que sa session existe, et elle s'arrête après 30 minutes sans activité.
+
+\subsection{13 parcours de connexion sur 13}
+
+Les tests automatiques de la section~\ref{s:auto} remplacent Keycloak par des jetons signés sur place. Il manquait donc la vraie connexion. Nous avons lancé ensemble Keycloak, Envoy, OPA, le collecteur et les cinq applications sur une machine de test, avec les fichiers du projet et des certificats jetables. Un programme remplissait les formulaires comme un navigateur, code compris. Le tableau~\ref{t:cas} donne les 13 parcours, rejoués le 27 décembre 2026 à 19~h~34, avec la raison lue sur la page 403.
+
+\begin{tbl}{Les 13 parcours de connexion et leur résultat, tous conformes}{t:cas}
+\begin{tabularx}{\linewidth}{rLP{2.6cm}P{3.5cm}}\toprule
+N\textsuperscript{o} & Parcours & Saisie demandée & Résultat\\\midrule
+1 & \code{stu01} ouvre les cours, sur son PC & Mot de passe & 200\\
+2 & Puis les ressources des enseignants & Aucune & 403 \code{role}\\
+3 & Puis son propre dossier & Code & 200\\
+4 & Puis le dossier d'un autre étudiant & Aucune & 403 \code{ownership}\\
+5 & \code{stu01} ouvre les cours, sans certificat & Mot de passe & 403 \code{device}\\
+6 & \code{prof01} ouvre les ressources des enseignants & Mot de passe & 200\\
+7 & \code{admin01} ouvre les dossiers & Mot de passe et code & 200\\
+8 & Puis la finance, à 19~h~34 & Aucune & 200\\
+9 & \code{admin01} sur le PC d'un étudiant & Mot de passe et code & 403 \code{owner}\\
+10 & \code{itadm01} ouvre la gestion du réseau & Mot de passe et code & 200\\
+11 & \code{guest01} ouvre les cours & Mot de passe & 403 \code{role}\\
+12 & Pare-feu coupé, \code{admin01} clique à nouveau & Aucune & 403 \code{posture}\\
+13 & Pare-feu remis, clic suivant & Aucune & 200\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Les lignes 1 à 4 montrent la montée de niveau : une seule session, et un code demandé seulement pour le dossier. Les lignes 5, 9 et 11 rappellent qu'une connexion réussie ne suffit pas, car le mot de passe et le code y étaient bons.
+
+Le blocage des essais répétés a été vérifié à part. Après cinq mauvais mots de passe, espacés de trois secondes, le bon mot de passe de \code{prof01} a été refusé lui aussi. Il a été accepté de nouveau 65 secondes plus tard, la première attente étant de 60 secondes.
+
+\subsection{Compte désactivé : accès perdu en 57 à 175 secondes}\label{s:desactive}
+
+Le scénario 11 mesure le délai entre la fermeture d'un compte et la perte réelle de l'accès. \code{stu02} demandait la page des cours toutes les secondes, et nous avons désactivé son compte à trois moments de la vie du jeton (tableau~\ref{t:desactive}).
+
+\begin{tbl}{Délai de refus après la désactivation de \code{stu02}, en labo}{t:desactive}
+\begin{tabular}{ccc}\toprule
+Âge du jeton à la désactivation & Refus après & Total\\\midrule
+4 s & 175 s & 179 s\\
+63 s & 118 s & 181 s\\
+122 s & 57 s & 179 s\\\bottomrule
+\end{tabular}\end{tbl}
+
+Le total reste proche de 180 secondes. Le délai dépend donc seulement de ce qu'il restait à vivre au jeton. À sa fin, Envoy demande un renouvellement, et Keycloak le refuse avec la raison \code{User disabled}. L'utilisateur revient à la page de connexion, qui rejette aussi son bon mot de passe. Pour une urgence, révoquer le terminal agit bien plus vite (section~\ref{s:limites}).
 
 \section{La décision d'accès dans OPA}\label{s:opa}
 \subsection{D'Envoy à OPA, à chaque requête}
@@ -301,7 +383,77 @@ Les équipements réseau ne passent pas par Envoy. Leurs commandes sont autoris�
 
 \todo{configuration du serveur TACACS+ et liste des commandes permises à chaque compte}
 
-\todo{extrait du journal montrant une commande refusée à \code{noc01}}
+L'extrait~\ref{l:noc} vient du serveur de journaux du site A. Le 25 décembre 2026, \code{noc01} affiche la liste des VLAN, ce qui lui est permis, puis tente d'entrer en configuration et se voit refuser la commande.
+
+\begin{excerpt}
+\caption{Journal TACACS+ du site A, champs raccourcis, heure UTC}\label{l:noc}
+\begin{verbatim}
+01:11:43.264  AUTHZ-PASS|10.1.60.2|noc01|...|permit|shell|show vlan brief <cr>
+01:11:43.372  ACCT-STOP |10.1.60.2|noc01|...|stop  |shell|show vlan brief <cr>
+01:11:43.493  AUTHZ-FAIL|10.1.60.2|noc01|...|deny  |shell|configure terminal <cr>
+\end{verbatim}
+\end{excerpt}
+
+\section{Envoy, les applications et les journaux}\label{s:envoy}
+\subsection{Une seule porte, quatre filtres dans l'ordre}
+
+Toutes les applications web se trouvent derrière Envoy, à l'adresse \code{10.1.60.10}. Un nom inconnu, ou une connexion directe à cette adresse IP, est coupé avant même la page de connexion. Pour les autres, la requête traverse les quatre filtres de l'extrait~\ref{l:filtres}, et leur ordre compte : OPA ne reçoit jamais un jeton qu'Envoy n'a pas encore vérifié.
+
+\begin{excerpt}
+\caption{Ordre des filtres d'Envoy, résumé de \texttt{envoy.yaml}}\label{l:filtres}
+\begin{verbatim}
+oauth2     : pas de session -> page de connexion Keycloak
+jwt_authn  : emetteur, destinataire, signature, date ; ecrit x-campus-user
+ext_authz  : demande a OPA, 1 s au plus, failure_mode_allow: false
+router     : retire Authorization et Cookie, puis appelle l'application
+\end{verbatim}
+\end{excerpt}
+
+Quatre choix de configuration ferment des portes moins visibles (tableau~\ref{t:envoychoix}). Le premier mérite une explication. Envoy accepte la connexion d'un PC sans certificat, alors qu'il pourrait la couper. C'est volontaire : OPA la refuse ensuite avec la raison \code{device}, l'utilisateur comprend ce qui manque, et le journal garde une trace. Un certificat signé par une autre autorité, lui, est rejeté dès la connexion TLS.
+
+\begin{tbl}{Choix faits dans la configuration d'Envoy}{t:envoychoix}
+\begin{tabularx}{\linewidth}{P{5.6cm}L}\toprule
+Choix & Effet\\\midrule
+Certificat du terminal demandé, sans être exigé par Envoy & Le refus vient d'OPA, avec sa raison et une ligne de journal\\
+Nom de l'utilisateur écrit par Envoy, d'après le jeton & Un en-tête \code{x-campus-user} envoyé par le navigateur est remplacé\\
+Chemins normalisés, \code{\%2f} refusé & \code{/a\%2fb} reçoit 400 : pas de chemin déguisé pour tromper les règles\\
+Refus si OPA ne répond pas & La panne ferme l'accès (scénario 13)\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Nous avons essayé de tromper cette porte sur la machine de test de la section~\ref{s:keycloak}. Connecté comme \code{stu01}, un navigateur qui ajoute l'en-tête \code{x-campus-user: admin01} reste \code{stu01} pour l'application. Un faux jeton sans session renvoie à la page de connexion. Avec OPA arrêté, une session valide reçoit 403.
+
+La figure~\ref{f:sitea} vient, elle, du vrai serveur du site A, le 26 décembre. \code{stu02} s'est connecté deux fois avec le même mot de passe, depuis un PC relié directement au serveur. Seul le certificat du terminal change le résultat.
+
+\begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{img/acces-site-a.png}
+\caption{Le même compte avec le certificat de \code{STU-PC-02}, puis sans certificat. L'alerte du navigateur vient de l'autorité du campus, qui n'était pas installée sur ce PC}\label{f:sitea}\end{figure}
+
+Envoy utilise directement le réseau du serveur, et non un réseau Docker, pour voir la vraie adresse du client. Sans cela, OPA ne pourrait pas en déduire la zone. En contrepartie, le conteneur est moins isolé que les autres.
+
+\subsection{Cinq applications qui ne reçoivent aucun secret}
+
+Les applications ne sont pas le sujet du projet. Un même petit programme Python est donc lancé cinq fois, sous cinq noms : cours, ressources des enseignants, dossiers, finance et gestion du réseau. Il affiche le nom de l'application et celui de l'utilisateur, ce qui suffit pour prouver qui est entré.
+
+Elles tournent sur un autre serveur, dans un autre VLAN (\code{10.1.70.10}). Le pare-feu VyOS n'accepte vers elles que l'adresse d'Envoy, sur les ports 8001 à 8005, ce que confirme le scénario 10. Chaque conteneur est en lecture seule et n'utilise pas le compte administrateur. Envoy retire aussi le jeton et les cookies avant de transmettre la requête. Une application piratée ne pourrait donc pas réutiliser la session d'un utilisateur ailleurs.
+
+Cette architecture a une conséquence : les applications font confiance au nom transmis par Envoy. Ce n'est acceptable que parce que personne d'autre ne peut les joindre. L'échange entre Envoy et les applications est en HTTP, à l'intérieur du site A.
+
+\subsection{Retrouver une décision dans les journaux}
+
+Un troisième serveur, \code{10.1.90.10}, reçoit les journaux de tous les composants par syslog. Il est séparé pour qu'un attaquant présent sur le serveur d'accès ne puisse pas effacer ses traces. Le service rsyslog crée un dossier par source (Envoy, OPA, Keycloak, posture, TACACS+ et chaque routeur) et un fichier par jour.
+
+Envoy donne un numéro à chaque requête et le transmet à OPA. Ce numéro relie les deux journaux. Dans l'extrait~\ref{l:corr}, Envoy montre que \code{stu01} a reçu un 403, et OPA en donne la raison.
+
+\begin{excerpt}
+\caption{Le même refus vu par Envoy et par OPA, champs choisis, en labo}\label{l:corr}
+\begin{verbatim}
+envoy  "request_id": "80b512df-...", "client_ip": "10.3.20.15", "user": "stu01",
+       "device": "urn:campus:device:STU-PC-01", "host": "teaching.campus.internal",
+       "path": "/", "status": 403, "detail": "ext_authz_denied", "ms": 12
+opa    "x-request-id": "80b512df-...", "allowed": false, "reasons": ["role"]
+\end{verbatim}
+\end{excerpt}
+
+Un journal ne doit pas devenir une fuite. OPA efface l'en-tête \code{Authorization}, les cookies et le certificat avant d'écrire, et un test automatique cherche un jeton oublié. Envoy n'enregistre ni les cookies ni les paramètres placés après le \code{?} dans l'adresse. Deux limites demeurent : syslog passe en UDP, donc une ligne peut se perdre, et il n'est pas chiffré à l'intérieur du site A.
 
 \section{Prouver les refus}\label{s:tests}
 \subsection{Tests automatiques et 20 règles cassées}\label{s:auto}
@@ -337,7 +489,7 @@ N\textsuperscript{o} & Scénario & Résultat attendu & Niveau\\\midrule
 8 & Pare-feu coupé pendant la session & 403 au clic suivant & Labo\\
 9 & Un invité vise le réseau des étudiants & Bloqué, journalisé & Réel\\
 10 & Accès direct à une application, sans Envoy & Bloqué & Réel\\
-11 & Compte désactivé dans Keycloak & Refus en 3 minutes au plus & [TODO]\\
+11 & Compte désactivé dans Keycloak & Refus en 3 minutes au plus & Labo\\
 12 & Terminal révoqué & 403 \code{revoked} & Labo\\
 13 & OPA arrêté & 403 partout & Labo\\
 14 & Le personnel sur le PC d'un autre & 403 \code{owner} & Labo\\
@@ -351,7 +503,7 @@ N\textsuperscript{o} & Scénario & Résultat attendu & Niveau\\\midrule
 22 & \code{itadm01} change une configuration & Accepté, journalisé & Labo\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Quatre scénarios ont été joués en conditions réelles, quatorze en labo et deux au niveau de la règle. Deux restent à faire. Pour le 21, le SSH d'un étudiant vers les \emph{switchs} des sites A et B est déjà bloqué en labo ; il manque l'essai vers le routeur.
+Quatre scénarios ont été joués en conditions réelles, quinze en labo et deux au niveau de la règle. Il reste le 21 : le SSH d'un étudiant vers les \emph{switchs} des sites A et B est déjà bloqué en labo ; il manque l'essai vers le routeur.
 
 \subsection{Trois preuves relevées sur les sites}\label{s:preuves}
 
@@ -448,7 +600,7 @@ Plusieurs limites tiennent à la taille de la maquette. Keycloak, OPA, Envoy et 
 
 Notre image Cisco ne prend pas en charge l'inspection ARP. Un PC peut donc encore se faire passer pour le routeur auprès de ses voisins de VLAN ; HTTPS garde alors illisible le trafic des applications.
 
-D'autres concernent les secrets et leur durée de vie. Les tunnels IPsec utilisent des clés partagées, là où des certificats seraient préférables. TACACS+ masque ses échanges avec un procédé ancien, basé sur MD5~\cite{tacacs} ; entre les sites, IPsec le protège, et une version sur TLS~1.3 est désormais normalisée~\cite{tacacstls}. La révocation d'un compte peut attendre 3 minutes, le temps qu'expire son jeton, alors que celle d'un terminal prend environ 2 secondes.
+D'autres concernent les secrets et leur durée de vie. Les tunnels IPsec utilisent des clés partagées, là où des certificats seraient préférables. TACACS+ masque ses échanges avec un procédé ancien, basé sur MD5~\cite{tacacs} ; entre les sites, IPsec le protège, et une version sur TLS~1.3 est désormais normalisée~\cite{tacacstls}. La révocation d'un compte peut attendre 3 minutes, le temps qu'expire son jeton (section~\ref{s:desactive}), alors que celle d'un terminal prend environ 2 secondes.
 
 La faiblesse principale se trouve dans la dernière ligne du tableau~\ref{t:confiance}. Le nom, la date et le propriétaire viennent de sources que le terminal ne contrôle pas, mais les quatre faits de santé viennent de lui. Un attaquant administrateur du PC peut donc envoyer un faux rapport, et OPA l'acceptera. Une puce TPM et l'attestation à distance répondraient à ce problème ; sans elles, la posture détecte un poste mal entretenu, pas un poste dont l'attaquant a pris le contrôle.
 

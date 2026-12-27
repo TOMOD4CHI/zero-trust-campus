@@ -1,0 +1,18 @@
+# VyOS-C, stage 4: one clock for the campus, 10.1.60.123 on zt-core. Written for VyOS Stream 2026.11.
+# Load stages 1 to 3 first, and stage 4 on VyOS-A. Paste after typing "configure". Then: compare, commit, save.
+# Forget the default Internet servers: this router has no way to reach them
+delete service ntp
+set service ntp server 10.1.60.123
+# Students, teachers and staff
+set firewall ipv4 name USERS-VPN rule 40 description 'Time'
+set firewall ipv4 name USERS-VPN rule 40 action 'accept'
+set firewall ipv4 name USERS-VPN rule 40 protocol 'udp'
+set firewall ipv4 name USERS-VPN rule 40 destination address '10.1.60.123'
+set firewall ipv4 name USERS-VPN rule 40 destination port '123'
+# The switch and this router
+set firewall ipv4 name DEVICES-VPN rule 40 description 'Time'
+set firewall ipv4 name DEVICES-VPN rule 40 action 'accept'
+set firewall ipv4 name DEVICES-VPN rule 40 protocol 'udp'
+set firewall ipv4 name DEVICES-VPN rule 40 destination address '10.1.60.123'
+set firewall ipv4 name DEVICES-VPN rule 40 destination port '123'
+# No line for GUESTS: guests never enter the tunnels

@@ -13,6 +13,7 @@
 | `vyos-b.stage1.txt` | Router: VLANs, zones, default deny |
 | `vyos-b.stage2.example` | Router: IPsec tunnels, to load after stage 1 with the real keys |
 | `vyos-b.stage3.txt` | Router: what Site B may reach, to load after stage 2 |
+| `vyos-b.stage4.txt` | Router: the campus time server, to load after stage 3 |
 | `portal/` | Public portal in the DMZ: the page and the nginx config |
 | `sw-b.txt` | Cisco IOL L2 switch. **Not tested yet** |
 | `Site-B.unl` | EVE-NG lab: the router and three PCs |
@@ -24,9 +25,9 @@
 
 Boot VyOS Stream 2026.11 with `eth0` on the WAN side and `eth1` as the trunk. Type `configure`, paste `vyos-b.stage1.txt`, then `commit` and `save`.
 
-Then load `vyos-b.stage2.example` with the real keys, and `vyos-b.stage3.txt`, the same way. If a commit prints `Commit failed`, don't save.
+Then load `vyos-b.stage2.example`, with the real keys inside. After it, load `vyos-b.stage3.txt` and `vyos-b.stage4.txt` the same way. If a commit prints `Commit failed`, don't save.
 
-**A router that keeps its config, in EVE-NG:** the live ISO forgets everything at power-off. In VirtualBox, install VyOS on a disk, load the three stages and `save`. Then, on the EVE VM, `qemu-img convert -f vdi -O qcow2` that disk to `/opt/unetlab/addons/qemu/vyos-2026.11/virtioa.qcow2`, and wipe the node. VyOS also remembers the PCI slot of each card, and EVE-NG uses other slots than VirtualBox: before the first start, mount the disk with `qemu-nbd` and change `enp0s3` to `enp0s2`, then `enp0s8` to `enp0s3`, in `/config/interface-mapping.json` and `/etc/systemd/network/10-vyos-eth*.link`. Otherwise `eth1` never appears and the config does not load. **This disk holds the real IPsec keys: never share it.**
+**A router that keeps its config, in EVE-NG:** the live ISO forgets everything at power-off. In VirtualBox, install VyOS on a disk, load the four stages and `save`. Then, on the EVE VM, `qemu-img convert -f vdi -O qcow2` that disk to `/opt/unetlab/addons/qemu/vyos-2026.11/virtioa.qcow2`, and wipe the node. VyOS also remembers the PCI slot of each card, and EVE-NG uses other slots than VirtualBox: before the first start, mount the disk with `qemu-nbd` and change `enp0s3` to `enp0s2`, then `enp0s8` to `enp0s3`, in `/config/interface-mapping.json` and `/etc/systemd/network/10-vyos-eth*.link`. Otherwise `eth1` never appears and the config does not load. **This disk holds the real IPsec keys: never share it.**
 
 **Real machines**, each in its own VirtualBox VM on Ubuntu 24.04, with one card on an internal network:
 
