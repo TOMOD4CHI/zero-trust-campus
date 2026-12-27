@@ -515,6 +515,8 @@ No. & Scenario & Expected result & Level\\\midrule
 
 Thirteen scenarios were run in real conditions, seven in the lab and two at rule level. Scenarios 1, 2, 5, 12, 13 and 19 were run in a row on the real server of site A, on 27 December at 21:55. A program started on that server logs in as \code{stu02}, with the certificate of \code{STU-PC-02} and a one-time code. It therefore does not cross the network of another site. The revoked device was denied 1.4 seconds after the revocation, in the middle of a session. For number 22, the TACACS+ log keeps every command typed by \code{itadm01} to protect the switch (Section~\ref{s:switch}).
 
+The same evening, a member of staff also worked from another site. \code{admin01} used the PC \code{ADMIN-PC-01} at site C, in the staff network, and every request crossed the IPsec tunnel to site A. After the password, Keycloak required a second factor before records opened. With the same user but no certificate, records answered 403 \code{device}, so scenario 5 holds from another site too. Finance answered 403 \code{hours} shortly after 22:00. Rows 3 and 15 stay at ``Lab'' because only half of each was run this way: a login without the code cannot be reached from the browser, and the refusal for a wrong zone was not tried.
+
 For number 21, the site C student PC, a small simulated machine, sends the first packet of an SSH connection to its router, \code{10.3.20.1}. All five attempts time out, and VyOS-C logs the packets dropped by the rule that only allows ping.
 
 \subsection{Three proofs captured on the sites}\label{s:preuves}
