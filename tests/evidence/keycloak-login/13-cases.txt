@@ -1,0 +1,27 @@
+27 December 2026, 19:34. Test machine: real Keycloak 26.8.4, Envoy, OPA, collector and the five apps,
+with the files of the repo and throwaway certificates. A program fills in the login forms.
+Columns: result | path | HTTP status | what the user had to type | reason on the 403 page
+
+PASS | stu01 opens lms on STU-PC-01             | 200 | password            |
+PASS | then teaching                            | 403 | nothing             | role
+PASS | then records/students/S001 (own)         | 200 | code                |
+PASS | then records/students/S002 (other)       | 403 | nothing             | ownership
+PASS | stu01 opens lms without a certificate    | 403 | password            | device
+PASS | prof01 opens teaching                    | 200 | password            |
+PASS | admin01 opens records on ADMIN-PC-01     | 200 | password, code      |
+PASS | then finance at 19:34                    | 200 | nothing             |
+PASS | admin01 opens records on STU-PC-01       | 403 | password, code      | owner
+PASS | itadm01 opens netmgmt on IT-PC-01        | 200 | password, code      |
+PASS | guest01 opens lms                        | 403 | password            | role
+PASS | firewall off, admin01 clicks again       | 403 | nothing             | posture
+PASS | firewall back on, next click             | 200 | nothing             |
+13 of 13
+
+Other trials, same machine
+Five wrong passwords for prof01, 3 s apart       : the right password is refused, accepted again 65 s later
+Header x-campus-user: admin01 sent by stu01      : the app still sees stu01
+Fake Bearer token, no session                    : login page
+https://auth.campus.internal/admin/              : 403
+https://auth.campus.internal/realms/master/...   : 403
+https://lms.campus.internal/a%2fb                : 400
+OPA stopped, valid session                       : 403
