@@ -18,6 +18,8 @@
 | `sw-b.txt` | Cisco IOL L2 switch. **Not tested yet** |
 | `Site-B.unl` | EVE-NG lab: the router and three PCs |
 | `sw-b-bridge.sh` | Makes the lab's `sw-b` network act as the VLAN switch, until we have the IOL image. It also plugs in the real PCs and the portal server |
+| `sw-b-security.sh` | Switch protections for this bridge. See [switch security](../../docs/switch-security.md) |
+| `test-switch-security.sh` | Attacks the bridge before and after them, in a container |
 | `test-isolation.sh` | Tests stage 1 without EVE-NG |
 | `test-access/` | Tests stage 3 and the portal without EVE-NG |
 

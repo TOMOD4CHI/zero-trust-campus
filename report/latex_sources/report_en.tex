@@ -81,6 +81,23 @@ Each group of users has its own VLAN, and the VyOS firewall zones deny by defaul
 
 \todo{IPsec tunnel parameters and WireGuard gateway configuration}
 
+\subsection{The switch protects neighbours in the same VLAN}\label{s:switch}
+
+Two PCs in the same VLAN exchange frames without crossing the router, so VyOS cannot protect them from each other. That is the switch's job. On 27 December we loaded three protections on the site C switch, a Cisco image simulated in EVE-NG, and attacked two of them (Table~\ref{t:switch}).
+
+\begin{tbl}{Protections of the site C switch}{t:switch}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{.2\linewidth}LL}\toprule
+Protection & What it prevents & Trial\\\midrule
+Port security & Plugging another PC into a known port & Unknown card: no reply to the ping, 3 violations counted\\
+DHCP snooping & A PC posing as the DHCP server & Fake offer received by VyOS-C before, dropped by the switch after\\
+VLAN hardening & Slipping into another VLAN through the trunk & Setting read back: unused native VLAN 999, negotiation off\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{img/dhcp-snooping.png}
+\caption{The site C switch drops the fake DHCP offer}\label{f:dhcp}\end{figure}
+
+\todo{the same protections at sites A and B, and \code{login block-for} at site A}
+
 \section{Accounts and second factor in Keycloak}\label{s:keycloak}
 
 Keycloak is the only place on the campus where a password is typed. It checks the identity, asks for a code when the application is sensitive, then signs a token that the other components can verify. It never says whether access is granted: that decision belongs to OPA (Section~\ref{s:opa}).
@@ -480,11 +497,11 @@ No. & Scenario & Expected result & Level\\\midrule
 18 & IPsec tunnel cut & Nothing passes in clear & Lab\\
 19 & A student reads another's record & 403 \code{ownership} & Lab\\
 20 & \code{noc01} tries to configure a device & Denied, logged & Real\\
-21 & A student tries SSH to a router & Blocked, logged & [TODO]\\
+21 & A student tries SSH to a router & Blocked, logged & Real\\
 22 & \code{itadm01} changes a configuration & Accepted, logged & Lab\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Five scenarios were run in real conditions, fourteen in the lab and two at rule level. Only number 21 remains: a student's SSH to the switches of sites A and B is already blocked in the lab; the trial against the router is missing.
+Six scenarios were run in real conditions, fourteen in the lab and two at rule level. For number 21, the site C student PC, a small simulated machine, sends the first packet of an SSH connection to its router, \code{10.3.20.1}. All five attempts time out, and VyOS-C logs the packets dropped by the rule that only allows ping.
 
 \subsection{Three proofs captured on the sites}\label{s:preuves}
 
@@ -579,7 +596,9 @@ Hub PC & The sites can no longer communicate\\\bottomrule
 
 Several limits come from the size of the prototype. Keycloak, OPA, Envoy and the hub each exist in a single copy and, for want of a fourth machine, the hub is also the staff PC of site C. Extra copies of Keycloak and OPA would soften the failures in Table~\ref{t:pannes}. The 403 page displays the reason for the denial, which helps the demonstration, but a real site would tell an attacker less.
 
-Others concern secrets and how long they last. The IPsec tunnels use shared keys, where certificates would be preferable. TACACS+ hides its exchanges with an old method based on MD5~\cite{tacacs}; between sites IPsec protects it, and a version over TLS~1.3 is now standardised~\cite{tacacstls}. Revoking an account can take up to 3 minutes, until its token expires, whereas revoking a device takes about 2 seconds.
+Our Cisco image does not support ARP inspection. A PC can therefore still pose as the router to its neighbours in the same VLAN; HTTPS then keeps the applications' traffic unreadable.
+
+Others concern secrets and how long they last. The IPsec tunnels use shared keys, where certificates would be preferable. TACACS+ hides its exchanges with an old method based on MD5~\cite{tacacs}; between sites IPsec protects it, and a version over TLS~1.3 is now standardised~\cite{tacacstls}. Revoking an account can take up to 3 minutes, until its token expires (Section~\ref{s:desactive}), whereas revoking a device takes about 2 seconds.
 
 The main weakness is in the last row of Table~\ref{t:confiance}. The name, date and owner come from sources the device does not control, but the four health facts come from the device itself. An attacker with administrator rights on the PC can therefore send a false report, and OPA will accept it. A TPM chip and remote attestation would address this; without them, posture detects a badly maintained machine, not one that an attacker controls.
 

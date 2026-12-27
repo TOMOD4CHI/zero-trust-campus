@@ -34,7 +34,7 @@ Each one is marked `[TODO]` in the reports. Drafts are due on 28 December, the f
 | 2 | Extract of the VyOS zones, with the default deny rule | Frozedy |
 | 2 | IPsec settings and WireGuard gateway configuration | Frozedy |
 | 6. TACACS+ | Server configuration and the commands each account may run | Frozedy, with Shino |
-| 8. Tests | Scenario 21: SSH from a student PC to a router | Frozedy |
+| 2.1 | Switch protections of Sites A and B (Site C is written): port security, VLAN hardening, DHCP snooping, and `login block-for` at Site A. **Only those proven on the real switch**, with the screenshot of the blocked attack. The others go in the limits. Facts: [switch security](../docs/switch-security.md) | Baha and Frozedy, Shino edits |
 | 5.4 | A source for the encrypted work space on personal computers | Shino |
 | 9.1 | The measurements, table "Mesures à compléter" | Shino, with both |
 | Cover | Names of the authors | Everyone |
