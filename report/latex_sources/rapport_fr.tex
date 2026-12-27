@@ -175,7 +175,9 @@ Le scénario 11 mesure le délai entre la fermeture d'un compte et la perte rée
 122 s & 57 s & 179 s\\\bottomrule
 \end{tabular}\end{tbl}
 
-Le total reste proche de 180 secondes. Le délai dépend donc seulement de ce qu'il restait à vivre au jeton. À sa fin, Envoy demande un renouvellement, et Keycloak le refuse avec la raison \code{User disabled}. L'utilisateur revient à la page de connexion, qui rejette aussi son bon mot de passe. Pour une urgence, révoquer le terminal agit bien plus vite (section~\ref{s:limites}).
+Nous avons ensuite refait l'essai sur le vrai serveur du site A, le 27 décembre à 20~h~18, avec un navigateur rechargé à la main. \code{stu02} a perdu l'accès après 170 secondes, et 31 pages s'étaient encore ouvertes entre-temps.
+
+En labo, le total reste proche de 180 secondes. Le délai dépend donc seulement de ce qu'il restait à vivre au jeton. À sa fin, Envoy demande un renouvellement, et Keycloak le refuse avec la raison \code{User disabled}. L'utilisateur revient à la page de connexion, qui rejette aussi son bon mot de passe. Pour une urgence, révoquer le terminal agit bien plus vite (section~\ref{s:limites}).
 
 \section{La décision d'accès dans OPA}\label{s:opa}
 \subsection{D'Envoy à OPA, à chaque requête}
@@ -472,7 +474,7 @@ N\textsuperscript{o} & Scénario & Résultat attendu & Niveau\\\midrule
 8 & Pare-feu coupé pendant la session & 403 au clic suivant & Labo\\
 9 & Un invité vise le réseau des étudiants & Bloqué, journalisé & Réel\\
 10 & Accès direct à une application, sans Envoy & Bloqué & Réel\\
-11 & Compte désactivé dans Keycloak & Refus en 3 minutes au plus & Labo\\
+11 & Compte désactivé dans Keycloak & Refus en 3 minutes au plus & Réel\\
 12 & Terminal révoqué & 403 \code{revoked} & Labo\\
 13 & OPA arrêté & 403 partout & Labo\\
 14 & Le personnel sur le PC d'un autre & 403 \code{owner} & Labo\\
@@ -486,7 +488,7 @@ N\textsuperscript{o} & Scénario & Résultat attendu & Niveau\\\midrule
 22 & \code{itadm01} change une configuration & Accepté, journalisé & Labo\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Quatre scénarios ont été joués en conditions réelles, quinze en labo et deux au niveau de la règle. Il reste le 21 : le SSH d'un étudiant vers les \emph{switchs} des sites A et B est déjà bloqué en labo ; il manque l'essai vers le routeur.
+Cinq scénarios ont été joués en conditions réelles, quatorze en labo et deux au niveau de la règle. Il reste le 21 : le SSH d'un étudiant vers les \emph{switchs} des sites A et B est déjà bloqué en labo ; il manque l'essai vers le routeur.
 
 \subsection{Trois preuves relevées sur les sites}\label{s:preuves}
 
