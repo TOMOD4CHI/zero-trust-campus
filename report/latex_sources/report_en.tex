@@ -96,7 +96,19 @@ VLAN hardening & Slipping into another VLAN through the trunk & Setting read bac
 \begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{img/dhcp-snooping.png}
 \caption{The site C switch drops the fake DHCP offer}\label{f:dhcp}\end{figure}
 
-\todo{the same protections at sites A and B, and \code{login block-for} at site A}
+The site A switch, also a Cisco image, received the same protections on the same day, set for two machines per port: the server and VyOS-A. It is the only one managed over SSH, so it has one more protection, \code{login block-for}. Table~\ref{t:switcha} gives the trial made for each.
+
+\begin{tbl}{Trials against the site A switch, 27 December 2026}{t:switcha}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{.2\linewidth}LL}\toprule
+Protection & Attack & What the switch shows\\\midrule
+Port security & An unknown machine sends pings into VLAN 60 & Violations counted: 1 before, 7 after\\
+DHCP snooping & A fake DHCP offer leaves an unauthorised port & Packets dropped: 0 before, 1 after\\
+\code{login block-for} & Several wrong passwords in a row over SSH & Logins closed for 120 seconds, except for administrators\\\bottomrule
+\end{tabularx}\end{tbl}
+
+The exception list of \code{login block-for} avoids a side effect: without it, an attacker could fail on purpose to keep the administrators out. Protection at site A is only partial, because its servers also share VMware networks. The switch controls only the frames that cross it.
+
+\todo{the same protections at site B}
 
 \section{Accounts and second factor in Keycloak}\label{s:keycloak}
 
