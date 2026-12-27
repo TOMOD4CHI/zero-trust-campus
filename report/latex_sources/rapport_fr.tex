@@ -46,7 +46,7 @@ B & Campus principal & Réseaux des utilisateurs, administrateurs IT, portail pu
 C & Annexe & Réseaux des utilisateurs et un vrai PC portable du personnel\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Quatre couches se superposent, et le tableau~\ref{t:couches} montre que seule la dernière autorise quelqu'un. WireGuard joue le rôle d'Internet. Aucun routeur du campus ne l'exécute : il est installé sur une passerelle extérieure, pour que le campus simulé ne touche jamais un vrai réseau domestique. La passerelle du site C sert aussi de hub. Tout le trafic entre les sites passe donc par elle, chiffré par IPsec, et la section~\ref{s:perf} mesure ce que ce détour coûte.
+Quatre couches se superposent, et le tableau~\ref{t:couches} montre que seule la dernière autorise quelqu'un. WireGuard joue le rôle d'Internet. Aucun routeur du campus ne l'exécute : il est installé sur une passerelle extérieure, pour que le campus simulé ne touche jamais un vrai réseau domestique. Nous l'avons vérifié sur la vraie passerelle du site A : cinq pings de VyOS-A vers la box y sont arrivés, le pare-feu les a tous jetés et aucun n'est sorti. La passerelle du site C sert aussi de hub. Tout le trafic entre les sites passe donc par elle, chiffré par IPsec, et la section~\ref{s:perf} mesure ce que ce détour coûte.
 
 \begin{tbl}{Ce que fait chaque couche, et ce qu'elle ne fait pas}{t:couches}
 \begin{tabularx}{\linewidth}{P{2.6cm}P{3.2cm}LP{3.3cm}}\toprule

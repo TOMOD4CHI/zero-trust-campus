@@ -42,7 +42,7 @@ B & Main campus & User networks, IT administrators, public portal\\
 C & Annex & User networks and a real staff laptop\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Four layers are stacked, and Table~\ref{t:couches} shows that only the last one authorises anybody. WireGuard plays the part of the Internet. No campus router runs it: it sits on an outside gateway, so that the simulated campus never touches a real home network. The site C gateway is also the hub. All traffic between sites therefore goes through it, encrypted by IPsec, and Section~\ref{s:perf} measures what this detour costs.
+Four layers are stacked, and Table~\ref{t:couches} shows that only the last one authorises anybody. WireGuard plays the part of the Internet. No campus router runs it: it sits on an outside gateway, so that the simulated campus never touches a real home network. We checked this on the real gateway of site A: five pings from VyOS-A to the home router reached it, its firewall dropped them all and none went out. The site C gateway is also the hub. All traffic between sites therefore goes through it, encrypted by IPsec, and Section~\ref{s:perf} measures what this detour costs.
 
 \begin{tbl}{What each layer does, and what it does not do}{t:couches}
 \begin{tabularx}{\linewidth}{P{2.8cm}P{3.2cm}LP{3.3cm}}\toprule

@@ -116,6 +116,7 @@ If the ping to the hub fails, compare the public keys first: WireGuard ignores a
 | 31 access rules from the Site B networks | 31 of 31 pass |
 | A site opens SSH on the hub | Blocked |
 | VyOS-A pings the home network behind its gateway | 5 lost of 5 ([screenshot](../tests/evidence/eve_ng_wireguard_setup/no_home_net_leaks.png)), 0 packets captured on that side |
+| The same test on the real Site A, 27 December (`test-home-leak.sh`) | 5 pings reached the gateway, 5 dropped, 0 left towards the home ([screenshot](../tests/evidence/home-leak/site-a.png)) |
 | Restart of the EVE-NG VM | The gateway comes back by itself |
 | The laptop, staff PC of Site C (`10.3.40.10`), opens Envoy and the posture collector | Both answer, and a 300 kB page arrives whole ([screenshot](../tests/evidence/site-c-access/site_c_through_hub.png)) |
 | The same laptop tries an app directly, TACACS+, and SSH on `zt-core` | Three timeouts |
