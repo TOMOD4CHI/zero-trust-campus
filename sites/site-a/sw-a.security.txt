@@ -1,4 +1,4 @@
-! Site A's switch, protections. Load switch.cfg.example first. NOT TESTED YET: see docs/switch-security.md.
+! Site A's switch, protections. Load switch.cfg.example first. Loaded and attacked on 27 December 2026: see docs/switch-security.md.
 ! Work from the console. Paste one part at a time, after "enable" and "configure terminal". Save only at the end.
 
 ! --- Part 1. VLAN hardening
@@ -18,9 +18,10 @@ interface ethernet0/0
 
 ! --- Part 2. Port security: only the cards already there
 ! A port sees the server AND VyOS-A, which share the same VMware network.
-! Count the addresses of each port with "show mac address-table", and put that number in place of HOW_MANY.
+! Two per port. EVE-NG's own card also speaks on these networks: check "show port-security address", and type a missing
+! address by hand: switchport port-security mac-address sticky ADDRESS
 interface range ethernet0/1 - 3
- switchport port-security maximum HOW_MANY
+ switchport port-security maximum 2
  switchport port-security mac-address sticky
  switchport port-security violation restrict
  switchport port-security

@@ -17,7 +17,7 @@ We use no DHCP: addresses are typed by hand. So DHCP snooping only blocks false 
 |---|---|---|---|
 | Switch | Cisco, in EVE-NG | Linux bridge | Cisco, in EVE-NG |
 | File | `sites/site-a/sw-a.security.txt` | `sites/site-b/sw-b-security.sh` | `sites/site-c/sw-c.security.txt` |
-| Tested | **No** | In a container, with real attacks. Not on the real EVE-NG VM | **Yes, on 27 December**, on the real switch |
+| Tested | **Yes, on 27 December**, on the real switch ([screenshots](../tests/evidence/switch-site-a/)) | In a container, with real attacks. Not on the real EVE-NG VM | **Yes, on 27 December**, on the real switch |
 | `login block-for` | Yes | No SSH on this switch | No SSH on this switch |
 
 **Our Cisco image may not support everything.** It has no ARP inspection. Port security, VLAN hardening and DHCP snooping work on it: tested at Site C. A command can also be accepted and do nothing. A protection counts as done only when its attack fails.

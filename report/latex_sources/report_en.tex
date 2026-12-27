@@ -42,7 +42,7 @@ B & Main campus & User networks, IT administrators, public portal\\
 C & Annex & User networks and a real staff laptop\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Four layers are stacked, and Table~\ref{t:couches} shows that only the last one authorises anybody. WireGuard plays the part of the Internet. No campus router runs it: it sits on an outside gateway, so that the simulated campus never touches a real home network. The site C gateway is also the hub. All traffic between sites therefore goes through it, encrypted by IPsec, and Section~\ref{s:perf} measures what this detour costs.
+Four layers are stacked, and Table~\ref{t:couches} shows that only the last one authorises anybody. WireGuard plays the part of the Internet. No campus router runs it: it sits on an outside gateway, so that the simulated campus never touches a real home network. We checked this on the real gateway of site A: five pings from VyOS-A to the home router reached it, its firewall dropped them all and none went out. The site C gateway is also the hub. All traffic between sites therefore goes through it, encrypted by IPsec, and Section~\ref{s:perf} measures what this detour costs.
 
 \begin{tbl}{What each layer does, and what it does not do}{t:couches}
 \begin{tabularx}{\linewidth}{P{2.8cm}P{3.2cm}LP{3.3cm}}\toprule
@@ -96,7 +96,19 @@ VLAN hardening & Slipping into another VLAN through the trunk & Setting read bac
 \begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{img/dhcp-snooping.png}
 \caption{The site C switch drops the fake DHCP offer}\label{f:dhcp}\end{figure}
 
-\todo{the same protections at sites A and B, and \code{login block-for} at site A}
+The site A switch, also a Cisco image, received the same protections on the same day, set for two machines per port: the server and VyOS-A. It is the only one managed over SSH, so it has one more protection, \code{login block-for}. Table~\ref{t:switcha} gives the trial made for each.
+
+\begin{tbl}{Trials against the site A switch, 27 December 2026}{t:switcha}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{.2\linewidth}LL}\toprule
+Protection & Attack & What the switch shows\\\midrule
+Port security & An unknown machine sends pings into VLAN 60 & Violations counted: 1 before, 7 after\\
+DHCP snooping & A fake DHCP offer leaves an unauthorised port & Packets dropped: 0 before, 1 after\\
+\code{login block-for} & Several wrong passwords in a row over SSH & Logins closed for 120 seconds, except for administrators\\\bottomrule
+\end{tabularx}\end{tbl}
+
+The exception list of \code{login block-for} avoids a side effect: without it, an attacker could fail on purpose to keep the administrators out. Protection at site A is only partial, because its servers also share VMware networks. The switch controls only the frames that cross it.
+
+\todo{the same protections at site B}
 
 \section{Accounts and second factor in Keycloak}\label{s:keycloak}
 
@@ -477,31 +489,33 @@ The scenarios in Table~\ref{t:scenarios} do not all carry the same weight. ``Rea
 \begin{tbl}{Status of the 22 scenarios on 27 December 2026}{t:scenarios}
 \begin{tabularx}{\linewidth}{rLP{4.7cm}l}\toprule
 No. & Scenario & Expected result & Level\\\midrule
-1 & A student opens the LMS & 200 & Lab\\
-2 & A student opens finance & 403 \code{role} & Lab\\
+1 & A student opens the LMS & 200 & Real\\
+2 & A student opens finance & 403 \code{role} & Real\\
 3 & Staff without a second factor & 403 \code{level} & Lab\\
 4 & Staff, all conditions met & 200 & Lab\\
-5 & No certificate, or unknown device & 403 \code{device} & Lab\\
+5 & No certificate, or unknown device & 403 \code{device} & Real\\
 6 & Device firewall off & 403 \code{posture} & Lab\\
 7 & Agent stopped for more than 5 minutes & 403 \code{stale} & Rule\\
 8 & Firewall switched off during the session & 403 at the next click & Lab\\
 9 & A guest targets the student network & Blocked, logged & Real\\
 10 & Direct access to an application, without Envoy & Blocked & Real\\
 11 & Account disabled in Keycloak & Denied within 3 minutes & Real\\
-12 & Revoked device & 403 \code{revoked} & Lab\\
-13 & OPA stopped & 403 everywhere & Lab\\
+12 & Revoked device & 403 \code{revoked} & Real\\
+13 & OPA stopped & 403 everywhere & Real\\
 14 & Staff on someone else's PC & 403 \code{owner} & Lab\\
 15 & Finance from another network, or at night & 403 \code{zone}, \code{hours} & Lab\\
 16 & Same user, same PC, sites B and C & Same decision & Rule\\
 17 & Listening on the link between sites & Encrypted traffic only & Real\\
 18 & IPsec tunnel cut & Nothing passes in clear & Lab\\
-19 & A student reads another's record & 403 \code{ownership} & Lab\\
+19 & A student reads another's record & 403 \code{ownership} & Real\\
 20 & \code{noc01} tries to configure a device & Denied, logged & Real\\
 21 & A student tries SSH to a router & Blocked, logged & Real\\
-22 & \code{itadm01} changes a configuration & Accepted, logged & Lab\\\bottomrule
+22 & \code{itadm01} changes a configuration & Accepted, logged & Real\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Six scenarios were run in real conditions, fourteen in the lab and two at rule level. For number 21, the site C student PC, a small simulated machine, sends the first packet of an SSH connection to its router, \code{10.3.20.1}. All five attempts time out, and VyOS-C logs the packets dropped by the rule that only allows ping.
+Thirteen scenarios were run in real conditions, seven in the lab and two at rule level. Scenarios 1, 2, 5, 12, 13 and 19 were run in a row on the real server of site A, on 27 December at 21:55. A program started on that server logs in as \code{stu02}, with the certificate of \code{STU-PC-02} and a one-time code. It therefore does not cross the network of another site. The revoked device was denied 1.4 seconds after the revocation, in the middle of a session. For number 22, the TACACS+ log keeps every command typed by \code{itadm01} to protect the switch (Section~\ref{s:switch}).
+
+For number 21, the site C student PC, a small simulated machine, sends the first packet of an SSH connection to its router, \code{10.3.20.1}. All five attempts time out, and VyOS-C logs the packets dropped by the rule that only allows ping.
 
 \subsection{Three proofs captured on the sites}\label{s:preuves}
 
@@ -552,18 +566,20 @@ OPA decision time & 0.6 ms (median) & 18 decisions, in the lab\\\bottomrule
 
 An OPA decision takes less than a millisecond, against more than forty for a round trip between two sites. The real price is the position of the hub. Between B and A, each packet crosses two Internet connections: the 43~ms from B to C and the 49~ms from C to A add up to 92~ms, very close to the 94~ms measured.
 
-These samples are still too small to settle the matter. Table~\ref{t:p95} plans longer series, in which the difference between two rows will give the cost of a layer. The p50 is the median, and the p95 is the time that 95\% of requests do not exceed.
+These samples are still too small to settle the matter. Table~\ref{t:p95} holds longer series, in which the difference between two rows gives the cost of a layer. The p50 is the median, and the p95 is the time that 95\% of requests do not exceed.
 
-\begin{tbl}{Measurements to complete}{t:p95}
+\begin{tbl}{Series of measurements, delays in ms}{t:p95}
 \begin{tabularx}{\linewidth}{Lccc}\toprule
 Measurement & Repetitions & p50 & p95\\\midrule
 WireGuard alone, gateway to gateway & 30 & [TODO] & [TODO]\\
 Router to router, outside IPsec & 30 & [TODO] & [TODO]\\
 Network to network, inside IPsec & 30 & [TODO] & [TODO]\\
-Application without Envoy (test rule) & 200 & [TODO] & [TODO]\\
-Application through Envoy, with token and OPA & 200 & [TODO] & [TODO]\\
-Request denied by OPA & 200 & [TODO] & [TODO]\\\bottomrule
+Application without Envoy, from the access server & 200 & 1.19 & 4.11\\
+Application through Envoy, with token and OPA & 200 & 4.18 & 6.04\\
+Request denied by OPA & 200 & 1.51 & 2.70\\\bottomrule
 \end{tabularx}\end{tbl}
+
+The last three rows come from the real site A, on 27 December. They count the time between sending the request and the first byte of the answer, without opening the connection and without crossing the Internet. Going through Envoy, which checks the token and queries OPA, adds about 3~ms to the median. OPA's decision accounts for only 0.51~ms of it (median of 402 decisions, p95 of 0.78~ms). A denial is faster than a granted access, because the request does not go as far as the application.
 
 \subsection{STRIDE threats and failures}\label{s:menaces}
 

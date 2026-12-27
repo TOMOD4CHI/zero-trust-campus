@@ -46,7 +46,7 @@ B & Campus principal & Réseaux des utilisateurs, administrateurs IT, portail pu
 C & Annexe & Réseaux des utilisateurs et un vrai PC portable du personnel\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Quatre couches se superposent, et le tableau~\ref{t:couches} montre que seule la dernière autorise quelqu'un. WireGuard joue le rôle d'Internet. Aucun routeur du campus ne l'exécute : il est installé sur une passerelle extérieure, pour que le campus simulé ne touche jamais un vrai réseau domestique. La passerelle du site C sert aussi de hub. Tout le trafic entre les sites passe donc par elle, chiffré par IPsec, et la section~\ref{s:perf} mesure ce que ce détour coûte.
+Quatre couches se superposent, et le tableau~\ref{t:couches} montre que seule la dernière autorise quelqu'un. WireGuard joue le rôle d'Internet. Aucun routeur du campus ne l'exécute : il est installé sur une passerelle extérieure, pour que le campus simulé ne touche jamais un vrai réseau domestique. Nous l'avons vérifié sur la vraie passerelle du site A : cinq pings de VyOS-A vers la box y sont arrivés, le pare-feu les a tous jetés et aucun n'est sorti. La passerelle du site C sert aussi de hub. Tout le trafic entre les sites passe donc par elle, chiffré par IPsec, et la section~\ref{s:perf} mesure ce que ce détour coûte.
 
 \begin{tbl}{Ce que fait chaque couche, et ce qu'elle ne fait pas}{t:couches}
 \begin{tabularx}{\linewidth}{P{2.6cm}P{3.2cm}LP{3.3cm}}\toprule
@@ -100,7 +100,19 @@ Durcissement des VLAN & Passer dans un autre VLAN par le \emph{trunk} & Réglage
 \begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{img/dhcp-snooping.png}
 \caption{Le switch du site C rejette la fausse offre DHCP}\label{f:dhcp}\end{figure}
 
-\todo{les mêmes protections aux sites A et B, et \code{login block-for} au site A}
+Le \emph{switch} du site A, une image Cisco lui aussi, a reçu les mêmes protections le même jour, réglées pour deux machines par port : le serveur et VyOS-A. Il est le seul administré par SSH, et il a donc une protection de plus, \code{login block-for}. Le tableau~\ref{t:switcha} donne l'essai fait pour chacune.
+
+\begin{tbl}{Essais contre le \emph{switch} du site A, le 27 décembre 2026}{t:switcha}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{.2\linewidth}LL}\toprule
+Protection & Attaque & Ce que montre le \emph{switch}\\\midrule
+\emph{Port security} & Une machine inconnue envoie des pings dans le VLAN 60 & Violations comptées : 1 avant, 7 après\\
+\emph{DHCP snooping} & Une fausse offre DHCP part d'un port non autorisé & Paquets rejetés : 0 avant, 1 après\\
+\code{login block-for} & Plusieurs mauvais mots de passe de suite en SSH & Connexions fermées pendant 120 secondes, sauf pour les administrateurs\\\bottomrule
+\end{tabularx}\end{tbl}
+
+La liste d'exceptions de \code{login block-for} évite un effet pervers : sans elle, un attaquant pourrait se tromper exprès pour empêcher les administrateurs d'entrer. La protection du site A reste partielle, car ses serveurs partagent aussi des réseaux VMware. Le \emph{switch} ne contrôle que les trames qui le traversent.
+
+\todo{les mêmes protections au site B}
 
 \section{Comptes et second facteur dans Keycloak}\label{s:keycloak}
 
@@ -481,31 +493,33 @@ Tous les scénarios du tableau~\ref{t:scenarios} n'ont pas la même force. « R�
 \begin{tbl}{État des 22 scénarios au 27 décembre 2026}{t:scenarios}
 \begin{tabularx}{\linewidth}{rLP{4.7cm}l}\toprule
 N\textsuperscript{o} & Scénario & Résultat attendu & Niveau\\\midrule
-1 & Un étudiant ouvre le LMS & 200 & Labo\\
-2 & Un étudiant ouvre la finance & 403 \code{role} & Labo\\
+1 & Un étudiant ouvre le LMS & 200 & Réel\\
+2 & Un étudiant ouvre la finance & 403 \code{role} & Réel\\
 3 & Le personnel sans deuxième facteur & 403 \code{level} & Labo\\
 4 & Le personnel, toutes conditions réunies & 200 & Labo\\
-5 & Aucun certificat, ou terminal inconnu & 403 \code{device} & Labo\\
+5 & Aucun certificat, ou terminal inconnu & 403 \code{device} & Réel\\
 6 & Pare-feu du terminal coupé & 403 \code{posture} & Labo\\
 7 & Agent arrêté depuis plus de 5 minutes & 403 \code{stale} & Règle\\
 8 & Pare-feu coupé pendant la session & 403 au clic suivant & Labo\\
 9 & Un invité vise le réseau des étudiants & Bloqué, journalisé & Réel\\
 10 & Accès direct à une application, sans Envoy & Bloqué & Réel\\
 11 & Compte désactivé dans Keycloak & Refus en 3 minutes au plus & Réel\\
-12 & Terminal révoqué & 403 \code{revoked} & Labo\\
-13 & OPA arrêté & 403 partout & Labo\\
+12 & Terminal révoqué & 403 \code{revoked} & Réel\\
+13 & OPA arrêté & 403 partout & Réel\\
 14 & Le personnel sur le PC d'un autre & 403 \code{owner} & Labo\\
 15 & Finance depuis un autre réseau, ou la nuit & 403 \code{zone}, \code{hours} & Labo\\
 16 & Même utilisateur, même PC, sites B et C & Même décision & Règle\\
 17 & Écoute du lien entre les sites & Seulement du trafic chiffré & Réel\\
 18 & Tunnel IPsec coupé & Rien ne passe en clair & Labo\\
-19 & Un étudiant lit le dossier d'un autre & 403 \code{ownership} & Labo\\
+19 & Un étudiant lit le dossier d'un autre & 403 \code{ownership} & Réel\\
 20 & \code{noc01} veut configurer un équipement & Refusé, journalisé & Réel\\
 21 & Un étudiant tente SSH vers un routeur & Bloqué, journalisé & Réel\\
-22 & \code{itadm01} change une configuration & Accepté, journalisé & Labo\\\bottomrule
+22 & \code{itadm01} change une configuration & Accepté, journalisé & Réel\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Six scénarios ont été joués en conditions réelles, quatorze en labo et deux au niveau de la règle. Pour le 21, le PC étudiant du site C, une petite machine simulée, envoie le premier paquet d'une connexion SSH à son routeur, \code{10.3.20.1}. Les cinq tentatives expirent, et VyOS-C note les paquets rejetés par la règle qui n'autorise que le ping.
+Treize scénarios ont été joués en conditions réelles, sept en labo et deux au niveau de la règle. Les scénarios 1, 2, 5, 12, 13 et 19 l'ont été à la suite sur le vrai serveur du site A, le 27 décembre à 21~h~55. Un programme lancé sur ce serveur se connecte comme \code{stu02}, avec le certificat de \code{STU-PC-02} et un code à usage unique. Il ne traverse donc pas le réseau d'un autre site. Le terminal révoqué a été refusé 1,4 seconde après la révocation, en pleine session. Pour le 22, le journal TACACS+ garde chaque commande tapée par \code{itadm01} pour protéger le \emph{switch} (section~\ref{s:switch}).
+
+Pour le 21, le PC étudiant du site C, une petite machine simulée, envoie le premier paquet d'une connexion SSH à son routeur, \code{10.3.20.1}. Les cinq tentatives expirent, et VyOS-C note les paquets rejetés par la règle qui n'autorise que le ping.
 
 \subsection{Trois preuves relevées sur les sites}\label{s:preuves}
 
@@ -556,18 +570,20 @@ Temps de décision d'OPA & 0,6 ms (médiane) & 18 décisions, en labo\\\bottomru
 
 La décision d'OPA prend moins d'une milliseconde, contre plus de quarante pour un aller-retour entre deux sites. C'est la position du hub qui se paie. Entre B et A, chaque paquet traverse deux connexions Internet : les 43~ms de B vers C et les 49~ms de C vers A font 92~ms, tout près des 94~ms mesurées.
 
-Ces échantillons restent trop petits pour conclure. Le tableau~\ref{t:p95} prévoit des séries plus longues, où l'écart entre deux lignes donnera le coût d'une couche. Le p50 est la médiane, et le p95 le temps que 95~\% des requêtes ne dépassent pas.
+Ces échantillons restent trop petits pour conclure. Le tableau~\ref{t:p95} contient des séries plus longues, où l'écart entre deux lignes donne le coût d'une couche. Le p50 est la médiane, et le p95 le temps que 95~\% des requêtes ne dépassent pas.
 
-\begin{tbl}{Mesures à compléter}{t:p95}
+\begin{tbl}{Séries de mesures, délais en ms}{t:p95}
 \begin{tabularx}{\linewidth}{Lccc}\toprule
 Mesure & Répétitions & p50 & p95\\\midrule
 WireGuard seul, passerelle à passerelle & 30 & [TODO] & [TODO]\\
 Routeur à routeur, hors IPsec & 30 & [TODO] & [TODO]\\
 Réseau à réseau, dans IPsec & 30 & [TODO] & [TODO]\\
-Application sans Envoy (règle de test) & 200 & [TODO] & [TODO]\\
-Application par Envoy, avec jeton et OPA & 200 & [TODO] & [TODO]\\
-Requête refusée par OPA & 200 & [TODO] & [TODO]\\\bottomrule
+Application sans Envoy, depuis le serveur d'accès & 200 & 1,19 & 4,11\\
+Application par Envoy, avec jeton et OPA & 200 & 4,18 & 6,04\\
+Requête refusée par OPA & 200 & 1,51 & 2,70\\\bottomrule
 \end{tabularx}\end{tbl}
+
+Les trois dernières lignes viennent du vrai site A, le 27 décembre. Elles comptent le temps entre l'envoi de la requête et le premier octet de la réponse, sans l'ouverture de la connexion et sans traverser Internet. Passer par Envoy, qui vérifie le jeton et interroge OPA, ajoute environ 3~ms à la médiane. La décision d'OPA n'en représente que 0,51~ms (médiane de 402 décisions, p95 de 0,78~ms). Un refus est plus rapide qu'un accès accordé, car la requête ne va pas jusqu'à l'application.
 
 \subsection{Menaces STRIDE et pannes}\label{s:menaces}
 
