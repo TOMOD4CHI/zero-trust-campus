@@ -36,6 +36,7 @@ hosts:
   posture: {ip: 10.1.60.20, port: 8443}
   tacacs: {ip: 10.1.60.30, port: 49}
   dns: {ip: 10.1.60.53, port: 53}
+  ntp: {ip: 10.1.60.123, port: 123}
   apps: {ip: 10.1.70.10}
   portal: {ip: 10.2.80.10, port: 443}
   syslog: {ip: 10.1.90.10, port: 514}

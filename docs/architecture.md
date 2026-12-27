@@ -157,7 +157,7 @@ The NIST logical components, and what implements each one here:
 
 - Domain `campus.internal` (not `.local`, which is reserved for mDNS). One DNS server (dnsmasq) on `zt-core`.
 - Names: `auth.`, `lms.`, `teaching.`, `records.`, `finance.`, `netmgmt.`, `grafana.`, `posture.`, `portal.campus.internal`.
-- **chrony (NTP) everywhere.** Token expiry and the posture "freshness" rule fail if clocks drift.
+- **One clock:** chrony on `zt-core`, `10.1.60.123`. Token expiry and the posture "freshness" rule fail if clocks drift. Guests cannot reach it.
 
 ---
 
@@ -217,7 +217,7 @@ Rollback: `wg-quick down wg0` · detach the EVE NIC in the hypervisor · remove 
 
 | From | To | Allow | Purpose |
 |---|---|---|---|
-| All user zones | DNS, NTP | udp/53, udp/123 | Basic services |
+| All user zones except GUESTS | DNS, NTP | udp/53, udp/123 | Basic services |
 | STUDENTS, FACULTY, ADMIN, ITADMIN | Envoy `10.1.60.10` | tcp/443 | **Only path to applications** |
 | Managed endpoints | Posture collector `10.1.60.20` | tcp/8443 (mTLS) | Device reports |
 | GUESTS | DMZ portal | tcp/443 | Public info only |

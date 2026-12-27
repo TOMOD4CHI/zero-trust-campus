@@ -1,0 +1,46 @@
+# VyOS-A, stage 4: one clock for the campus, 10.1.60.123 on zt-core. Written for VyOS Stream 2026.11.
+# Load stages 1 to 3 first. Paste after typing "configure". Then: compare, commit, save.
+# Forget the default Internet servers: this router has no way to reach them
+delete service ntp
+set service ntp server 10.1.60.123
+# This router to zt-core: ping as before, and time
+set firewall ipv4 name LOCAL-ZTCORE default-action 'drop'
+set firewall ipv4 name LOCAL-ZTCORE default-log
+set firewall ipv4 name LOCAL-ZTCORE rule 10 action 'accept'
+set firewall ipv4 name LOCAL-ZTCORE rule 10 protocol 'icmp'
+set firewall ipv4 name LOCAL-ZTCORE rule 10 icmp type-name 'echo-request'
+set firewall ipv4 name LOCAL-ZTCORE rule 20 description 'Time'
+set firewall ipv4 name LOCAL-ZTCORE rule 20 action 'accept'
+set firewall ipv4 name LOCAL-ZTCORE rule 20 protocol 'udp'
+set firewall ipv4 name LOCAL-ZTCORE rule 20 destination address '10.1.60.123'
+set firewall ipv4 name LOCAL-ZTCORE rule 20 destination port '123'
+set firewall zone ZTCORE from LOCAL firewall name 'LOCAL-ZTCORE'
+# The log server: a wrong clock there makes the evidence hard to read
+set firewall ipv4 name MON-ZTCORE default-action 'drop'
+set firewall ipv4 name MON-ZTCORE default-log
+set firewall ipv4 name MON-ZTCORE rule 10 description 'Time'
+set firewall ipv4 name MON-ZTCORE rule 10 action 'accept'
+set firewall ipv4 name MON-ZTCORE rule 10 protocol 'udp'
+set firewall ipv4 name MON-ZTCORE rule 10 destination address '10.1.60.123'
+set firewall ipv4 name MON-ZTCORE rule 10 destination port '123'
+set firewall zone ZTCORE from MON firewall name 'MON-ZTCORE'
+# Network devices in VLAN 10
+set firewall ipv4 name MGMT-ZTCORE rule 20 description 'Time'
+set firewall ipv4 name MGMT-ZTCORE rule 20 action 'accept'
+set firewall ipv4 name MGMT-ZTCORE rule 20 protocol 'udp'
+set firewall ipv4 name MGMT-ZTCORE rule 20 destination address '10.1.60.123'
+set firewall ipv4 name MGMT-ZTCORE rule 20 destination port '123'
+# Sites B and C, through IPsec: users, then network devices. Guests are in neither group.
+set firewall ipv4 name VPN-ZTCORE rule 50 description 'Time, users'
+set firewall ipv4 name VPN-ZTCORE rule 50 action 'accept'
+set firewall ipv4 name VPN-ZTCORE rule 50 protocol 'udp'
+set firewall ipv4 name VPN-ZTCORE rule 50 source group network-group 'USERS'
+set firewall ipv4 name VPN-ZTCORE rule 50 destination address '10.1.60.123'
+set firewall ipv4 name VPN-ZTCORE rule 50 destination port '123'
+set firewall ipv4 name VPN-ZTCORE rule 60 description 'Time, network devices'
+set firewall ipv4 name VPN-ZTCORE rule 60 action 'accept'
+set firewall ipv4 name VPN-ZTCORE rule 60 protocol 'udp'
+set firewall ipv4 name VPN-ZTCORE rule 60 source group network-group 'DEVICES'
+set firewall ipv4 name VPN-ZTCORE rule 60 destination address '10.1.60.123'
+set firewall ipv4 name VPN-ZTCORE rule 60 destination port '123'
+# No line for APPS: the applications decide nothing with the time
