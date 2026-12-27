@@ -62,7 +62,7 @@ Table~\ref{t:cdc} matches each requirement with our answer and the section that 
 Requirement & Answer & Section\\\midrule
 Central authentication, five types of user & Keycloak, one role per type of user; TACACS+ for network devices & \ref{s:keycloak}, \ref{s:tacacs}\\
 Strong authentication for sensitive resources & Password and one-time code for records, finance and network management & \ref{s:keycloak}\\
-Role-based access control & Access matrix read by OPA & \ref{s:opa}\\
+Role-based access control & Access matrix read by OPA, enforced by Envoy & \ref{s:opa}, \ref{s:envoy}\\
 Identity, device state and context & One certificate per device, posture agent, zone and time & \ref{s:opa}, \ref{s:terminaux}\\
 Segmented and secured infrastructure & VLANs, default-deny firewall, IPsec & \ref{s:reseau}\\
 Tests and validation scenarios & 22 scenarios & \ref{s:tests}\\
@@ -83,13 +83,95 @@ Each group of users has its own VLAN, and the VyOS firewall zones deny by defaul
 
 \section{Accounts and second factor in Keycloak}\label{s:keycloak}
 
-Keycloak holds one role per type of user, with at least one test account for each. A password is enough for courses, whereas records, finance and network management also require a one-time code. An account is locked temporarily after 5 failures, and a token already issued stays valid for at most 3 minutes. A trial with a real Keycloak gave 13 correct cases out of 13.
+Keycloak is the only place on the campus where a password is typed. It checks the identity, asks for a code when the application is sensitive, then signs a token that the other components can verify. It never says whether access is granted: that decision belongs to OPA (Section~\ref{s:opa}).
 
-\todo{configuration of the realm and of the \code{campus-std} and \code{campus-high} clients}
+\subsection{Five roles and two login levels}
 
-\todo{contents of a token: role, login level, student number}
+The \code{campus} realm holds one group per type of user, and each group gives a single role (Table~\ref{t:comptes}). Nobody can create their own account. Network administrators also have a TACACS+ account for the devices (Section~\ref{s:tacacs}).
 
-\todo{details of the 13 cases, and result of scenario 11, disabled account}
+\begin{tbl}{Test accounts and roles in Keycloak}{t:comptes}
+\begin{tabularx}{\linewidth}{LP{3.4cm}P{3.6cm}}\toprule
+Type of user & Role & Test accounts\\\midrule
+Students & \code{STUDENT} & \code{stu01}, \code{stu02}\\
+Teachers & \code{FACULTY} & \code{prof01}\\
+Guests & \code{GUEST} & \code{guest01}\\
+Administrative staff & \code{ADMIN\_STAFF} & \code{admin01}\\
+IT administrators & \code{IT\_ADMIN} & \code{itadm01}\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Login has two levels. The \code{silver} level is the password, and the \code{gold} level adds a one-time code computed by a phone application. The first time a code is requested, the user enrols their phone by scanning an image. The applications are split between two OIDC clients~\cite{oidc}: \code{campus-std} for courses, and \code{campus-high} for records, finance and network management. For the second one, Keycloak refuses any level below \code{gold} (Listing~\ref{l:realm}). A student reading course material therefore never types a code, and a staff member types one only when opening a sensitive application.
+
+\begin{excerpt}
+\caption{Settings of the realm and of the two clients (\texttt{campus-realm.json})}\label{l:realm}
+\begin{verbatim}
+"accessTokenLifespan": 180,        "ssoSessionIdleTimeout": 1800,
+"bruteForceProtected": true,       "failureFactor": 5,
+"attributes": { "acr.loa.map": "{\"silver\": \"1\", \"gold\": \"2\"}" }
+
+campus-std :  "default.acr.values": "silver"
+campus-high:  "default.acr.values": "gold",  "minimum.acr.value": "gold"
+\end{verbatim}
+\end{excerpt}
+
+Both clients use the Authorization Code flow with PKCE~\cite{pkce}. The other method, where the application receives the password itself, is disabled. The client secrets are drawn at random during installation and stay on the server, never in Git. Finally, the administration console is not open to users: Envoy answers 403 to the \code{/admin} and \code{/realms/master} addresses, and an SSH tunnel to the server is needed to reach it.
+
+\subsection{A 3-minute token to describe the user}
+
+After login, Keycloak signs a JWT token. Listing~\ref{l:jeton} shows the useful fields of the one received by \code{stu01} during a trial. OPA reads the name (\code{preferred\_username}), the role, the login level (\code{acr}) and the student number. Envoy checks the issuer, the audience (\code{aud}), the signature and the expiry date.
+
+\begin{excerpt}
+\caption{Useful fields of a token of \texttt{stu01}, captured in the lab}\label{l:jeton}
+\begin{verbatim}
+{ "iss": "https://auth.campus.internal/realms/campus",
+  "aud": "campus-high",   "preferred_username": "stu01",
+  "acr": "gold",          "realm_access": { "roles": ["STUDENT"] },
+  "student_id": "S001",   "iat": 1798396478,   "exp": 1798396658 }
+\end{verbatim}
+\end{excerpt}
+
+The student number comes from Keycloak and sits in the signed part. Students therefore cannot change it to read someone else's record. In the same way, a token issued for courses is useless for finance, because its audience is different.
+
+The 180-second lifetime is a compromise. A signed token stays valid until it expires, even if the account has just been closed. The shorter it is, the smaller that delay, but the more often Envoy asks Keycloak to renew it. The user does not notice this renewal as long as the session exists, and the session ends after 30 minutes without activity.
+
+\subsection{13 login paths out of 13}
+
+The automated tests of Section~\ref{s:auto} replace Keycloak with tokens signed on the spot, so the real login was still missing. We ran Keycloak, Envoy, OPA, the collector and the five applications together on a test machine, with the project files and throwaway certificates. A program filled in the forms as a browser would, code included. Table~\ref{t:cas} lists the 13 paths, replayed on 27 December 2026 at 19:34, with the reason read on the 403 page.
+
+\begin{tbl}{The 13 login paths and their results, all as expected}{t:cas}
+\begin{tabularx}{\linewidth}{rLP{2.6cm}P{3.5cm}}\toprule
+No. & Path & Asked for & Result\\\midrule
+1 & \code{stu01} opens courses, on their own PC & Password & 200\\
+2 & Then the teaching resources & Nothing & 403 \code{role}\\
+3 & Then their own record & Code & 200\\
+4 & Then another student's record & Nothing & 403 \code{ownership}\\
+5 & \code{stu01} opens courses, without a certificate & Password & 403 \code{device}\\
+6 & \code{prof01} opens the teaching resources & Password & 200\\
+7 & \code{admin01} opens records & Password and code & 200\\
+8 & Then finance, at 19:34 & Nothing & 200\\
+9 & \code{admin01} on a student's PC & Password and code & 403 \code{owner}\\
+10 & \code{itadm01} opens network management & Password and code & 200\\
+11 & \code{guest01} opens courses & Password & 403 \code{role}\\
+12 & Firewall off, \code{admin01} clicks again & Nothing & 403 \code{posture}\\
+13 & Firewall back on, next click & Nothing & 200\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Lines 1 to 4 show the step-up: a single session, and a code requested only for the record. Lines 5, 9 and 11 are a reminder that a successful login is not enough, since the password and the code were correct there.
+
+The lockout after repeated attempts was checked separately. After five wrong passwords, three seconds apart, the correct password of \code{prof01} was refused too. It was accepted again 65 seconds later, the first waiting time being 60 seconds.
+
+\subsection{Disabled account: access lost in 57 to 175 seconds}\label{s:desactive}
+
+Scenario 11 measures the delay between closing an account and actually losing access. \code{stu02} requested the course page every second, and we disabled the account at three points in the life of the token (Table~\ref{t:desactive}).
+
+\begin{tbl}{Time to denial after disabling \code{stu02}, in the lab}{t:desactive}
+\begin{tabular}{ccc}\toprule
+Token age when disabled & Denied after & Total\\\midrule
+4 s & 175 s & 179 s\\
+63 s & 118 s & 181 s\\
+122 s & 57 s & 179 s\\\bottomrule
+\end{tabular}\end{tbl}
+
+The total stays close to 180 seconds. The delay therefore depends only on how long the token had left to live. When it expires, Envoy asks for a renewal, and Keycloak refuses with the reason \code{User disabled}. The user goes back to the login page, which rejects their correct password as well. In an emergency, revoking the device works much faster (Section~\ref{s:limites}).
 
 \section{The access decision in OPA}\label{s:opa}
 \subsection{From Envoy to OPA, on every request}
@@ -280,7 +362,77 @@ Network devices do not sit behind Envoy. Their commands are authorised by TACACS
 
 \todo{TACACS+ server configuration and list of commands allowed to each account}
 
-\todo{log excerpt showing a command refused to \code{noc01}}
+Listing~\ref{l:noc} comes from the log server of site A. On 25 December 2026, \code{noc01} displays the list of VLANs, which is allowed, then tries to enter configuration mode and the command is refused.
+
+\begin{excerpt}
+\caption{TACACS+ log of site A, shortened fields, UTC time}\label{l:noc}
+\begin{verbatim}
+01:11:43.264  AUTHZ-PASS|10.1.60.2|noc01|...|permit|shell|show vlan brief <cr>
+01:11:43.372  ACCT-STOP |10.1.60.2|noc01|...|stop  |shell|show vlan brief <cr>
+01:11:43.493  AUTHZ-FAIL|10.1.60.2|noc01|...|deny  |shell|configure terminal <cr>
+\end{verbatim}
+\end{excerpt}
+
+\section{Envoy, the applications and the logs}\label{s:envoy}
+\subsection{A single door, four filters in order}
+
+All web applications sit behind Envoy, at address \code{10.1.60.10}. An unknown name, or a direct connection to that IP address, is cut before the login page even appears. Otherwise the request goes through the four filters of Listing~\ref{l:filtres}, and their order matters: OPA never receives a token that Envoy has not verified yet.
+
+\begin{excerpt}
+\caption{Order of Envoy's filters, summary of \texttt{envoy.yaml}}\label{l:filtres}
+\begin{verbatim}
+oauth2     : no session -> Keycloak login page
+jwt_authn  : issuer, audience, signature, expiry ; sets x-campus-user
+ext_authz  : asks OPA, timeout 1s, failure_mode_allow: false
+router     : removes Authorization and Cookie, then calls the application
+\end{verbatim}
+\end{excerpt}
+
+Four configuration choices close less visible doors (Table~\ref{t:envoychoix}). The first one needs an explanation. Envoy accepts the connection of a PC without a certificate, although it could cut it. This is deliberate: OPA then denies it with the reason \code{device}, the user understands what is missing, and the log keeps a trace. A certificate signed by another authority is rejected during the TLS handshake.
+
+\begin{tbl}{Choices made in the Envoy configuration}{t:envoychoix}
+\begin{tabularx}{\linewidth}{P{5.6cm}L}\toprule
+Choice & Effect\\\midrule
+Device certificate requested, but not required by Envoy & The denial comes from OPA, with its reason and a log line\\
+User name written by Envoy, from the token & An \code{x-campus-user} header sent by the browser is replaced\\
+Normalised paths, \code{\%2f} refused & \code{/a\%2fb} gets 400: no disguised path to fool the rules\\
+Deny if OPA does not answer & The failure closes access (scenario 13)\\\bottomrule
+\end{tabularx}\end{tbl}
+
+We tried to fool this door on the test machine of Section~\ref{s:keycloak}. Logged in as \code{stu01}, a browser that adds the header \code{x-campus-user: admin01} is still \code{stu01} for the application. A fake token without a session leads to the login page. With OPA stopped, a valid session gets 403.
+
+Figure~\ref{f:sitea} comes from the real server of site A, on 26 December. \code{stu02} logged in twice with the same password, from a PC connected directly to the server. Only the device certificate changes the result.
+
+\begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{img/acces-site-a.png}
+\caption{The same account with the certificate of \code{STU-PC-02}, then without a certificate. The browser warning comes from the campus authority, which was not installed on this PC}\label{f:sitea}\end{figure}
+
+Envoy uses the server's network directly, not a Docker network, so that it sees the real client address. Without it, OPA could not work out the zone. In return, this container is less isolated than the others.
+
+\subsection{Five applications that receive no secret}
+
+The applications are not the subject of the project. One small Python program is therefore run five times, under five names: courses, teaching resources, records, finance and network management. It displays the name of the application and that of the user, which is enough to prove who got in.
+
+They run on another server, in another VLAN (\code{10.1.70.10}). The VyOS firewall only accepts Envoy's address towards them, on ports 8001 to 8005, as scenario 10 confirms. Each container is read-only and does not use the administrator account. Envoy also removes the token and the cookies before forwarding the request. A compromised application could therefore not reuse a user's session elsewhere.
+
+This architecture has a consequence: the applications trust the name forwarded by Envoy. That is acceptable only because nobody else can reach them. Traffic between Envoy and the applications is plain HTTP, inside site A.
+
+\subsection{Finding a decision in the logs}
+
+A third server, \code{10.1.90.10}, receives the logs of every component over syslog. It is separate so that an attacker on the access server cannot erase their traces. The rsyslog service creates one folder per source (Envoy, OPA, Keycloak, posture, TACACS+ and each router) and one file per day.
+
+Envoy gives each request a number and passes it to OPA. This number links the two logs. In Listing~\ref{l:corr}, Envoy shows that \code{stu01} received a 403, and OPA gives the reason.
+
+\begin{excerpt}
+\caption{The same denial seen by Envoy and by OPA, selected fields, in the lab}\label{l:corr}
+\begin{verbatim}
+envoy  "request_id": "80b512df-...", "client_ip": "10.3.20.15", "user": "stu01",
+       "device": "urn:campus:device:STU-PC-01", "host": "teaching.campus.internal",
+       "path": "/", "status": 403, "detail": "ext_authz_denied", "ms": 12
+opa    "x-request-id": "80b512df-...", "allowed": false, "reasons": ["role"]
+\end{verbatim}
+\end{excerpt}
+
+A log must not become a leak. OPA erases the \code{Authorization} header, the cookies and the certificate before writing, and an automated test looks for a forgotten token. Envoy records neither the cookies nor the parameters placed after the \code{?} in the address. Two limits remain: syslog travels over UDP, so a line can be lost, and it is not encrypted inside site A.
 
 \section{Proving the denials}\label{s:tests}
 \subsection{Automated tests and 20 broken rules}\label{s:auto}
@@ -316,7 +468,7 @@ No. & Scenario & Expected result & Level\\\midrule
 8 & Firewall switched off during the session & 403 at the next click & Lab\\
 9 & A guest targets the student network & Blocked, logged & Real\\
 10 & Direct access to an application, without Envoy & Blocked & Real\\
-11 & Account disabled in Keycloak & Denied within 3 minutes & [TODO]\\
+11 & Account disabled in Keycloak & Denied within 3 minutes & Lab\\
 12 & Revoked device & 403 \code{revoked} & Lab\\
 13 & OPA stopped & 403 everywhere & Lab\\
 14 & Staff on someone else's PC & 403 \code{owner} & Lab\\
@@ -330,7 +482,7 @@ No. & Scenario & Expected result & Level\\\midrule
 22 & \code{itadm01} changes a configuration & Accepted, logged & Lab\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Four scenarios were run in real conditions, fourteen in the lab and two at rule level. Two remain to be done. For number 21, a student's SSH to the switches of sites A and B is already blocked in the lab; the trial against the router is missing.
+Four scenarios were run in real conditions, fifteen in the lab and two at rule level. Only number 21 remains: a student's SSH to the switches of sites A and B is already blocked in the lab; the trial against the router is missing.
 
 \subsection{Three proofs captured on the sites}\label{s:preuves}
 

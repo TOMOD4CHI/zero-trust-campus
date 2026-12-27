@@ -6,9 +6,14 @@
 
 **Tasks:** S7, S8 in [the plan](../docs/plan.md)
 
-## Deploy
+## Scripts
 
-To be written with the first working version.
+| Script | Runs on | Proves |
+|---|---|---|
+| `check-doors.sh` | Any user PC of Site B or C | Which services of Site A are open or closed |
+| `trace-path.py` | Any user PC of Site B or C | At which router the packets stop |
+| `scenario-11.sh` | `zt-core`, with `sudo` | How long a disabled account keeps its access. It enables the account again at the end |
+| `../underlay/gateway/test-home-leak.sh` | EVE-NG VM of Sites A and B, as root | The campus cannot reach the home network |
 
 ## Check
 

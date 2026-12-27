@@ -94,7 +94,7 @@ Both ends start the tunnel on purpose. With only one end starting it, a restart 
 
 If the ping to the hub fails, compare the public keys first: WireGuard ignores a wrong key without any message.
 
-**The home network must stay closed.** On the gateway, `tcpdump -nni pnet0 host YOUR_HOME_ROUTER`. On VyOS, add a route to your home network through `172.16.x.1`, ping your home router, then delete the route. Expected: 0 packets captured, and the drop counter goes up.
+**The home network must stay closed.** `bash gateway/test-home-leak.sh YOUR_HOME_ROUTER` on the gateway guides the test and gives the verdict. By hand: on the gateway, `tcpdump -nni pnet0 host YOUR_HOME_ROUTER`. On VyOS, add a route to your home network through `172.16.x.1`, ping your home router, then delete the route. Expected: 0 packets captured, and the drop counter goes up.
 
 **IPsec:**
 

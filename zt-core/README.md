@@ -63,6 +63,8 @@ The `curl` must list the registered devices.
 
 Finance also needs the staff network (VLAN 40) and office hours.
 
+**Give a test account to a teammate:** `sudo bash comptes.sh stu01 admin01` gives each one its own new password and forgets the old phone code. Until then, all the accounts share one password.
+
 ## Not done yet
 
 - The server certificate comes from a temporary CA made by `setup.sh`.
