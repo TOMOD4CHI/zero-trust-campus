@@ -16,6 +16,16 @@
 | `scenario-11.sh` | `zt-core`, with `sudo` | How long a disabled account keeps its access. It enables the account again at the end |
 | `../underlay/gateway/test-home-leak.sh` | EVE-NG VM of Sites A and B, as root | The campus cannot reach the home network |
 
-## Check
+## Played by hand from Site C
 
-To be written with the first working version.
+27 December, `admin01` on the laptop `10.3.40.10` (VLAN 40), through IPsec to the real Site A.
+
+| Scenario | Done | Result | Evidence |
+|---|---|---|---|
+| 3 | Password, then `records` | Second factor required, then the page | [scenario_03](evidence/scenario_03/) |
+| 5 | Same user, no certificate sent (Cancel in the browser) | 403 `device` | [scenario_05](evidence/scenario_05/) |
+| 15 | `finance` after 20:00 | 403 `hours` | [scenario_15](evidence/scenario_15/) |
+
+Not played yet: the `zone` half of scenario 15, and scenario 7 (agent stopped).
+
+Type the whole address, with `https://`. Without it the browser tries port 80, which the firewalls drop, and the page loads forever.

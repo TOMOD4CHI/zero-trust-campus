@@ -519,6 +519,8 @@ N\textsuperscript{o} & Scénario & Résultat attendu & Niveau\\\midrule
 
 Treize scénarios ont été joués en conditions réelles, sept en labo et deux au niveau de la règle. Les scénarios 1, 2, 5, 12, 13 et 19 l'ont été à la suite sur le vrai serveur du site A, le 27 décembre à 21~h~55. Un programme lancé sur ce serveur se connecte comme \code{stu02}, avec le certificat de \code{STU-PC-02} et un code à usage unique. Il ne traverse donc pas le réseau d'un autre site. Le terminal révoqué a été refusé 1,4 seconde après la révocation, en pleine session. Pour le 22, le journal TACACS+ garde chaque commande tapée par \code{itadm01} pour protéger le \emph{switch} (section~\ref{s:switch}).
 
+Le même soir, un membre du personnel a aussi travaillé depuis un autre site. \code{admin01} utilisait le poste \code{ADMIN-PC-01} du site C, dans le réseau du personnel, et chaque requête traversait le tunnel IPsec vers le site A. Après le mot de passe, Keycloak a exigé un deuxième facteur avant d'ouvrir les dossiers. Avec le même utilisateur mais sans certificat, les dossiers ont répondu 403 \code{device} : le scénario 5 est donc vérifié depuis un autre site aussi. La finance a répondu 403 \code{hours} peu après 22~h. Les lignes 3 et 15 restent au niveau « Labo », car seule une moitié de chacune a été jouée ainsi : une connexion sans le code ne peut pas être obtenue depuis le navigateur, et le refus pour une mauvaise zone n'a pas été essayé.
+
 Pour le 21, le PC étudiant du site C, une petite machine simulée, envoie le premier paquet d'une connexion SSH à son routeur, \code{10.3.20.1}. Les cinq tentatives expirent, et VyOS-C note les paquets rejetés par la règle qui n'autorise que le ping.
 
 \subsection{Trois preuves relevées sur les sites}\label{s:preuves}
