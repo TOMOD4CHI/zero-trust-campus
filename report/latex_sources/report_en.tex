@@ -389,9 +389,46 @@ First report to the real collector, through IPsec (27 December) & Accepted, no n
 
 \section{Device administration with TACACS+}\label{s:tacacs}
 
-Network devices do not sit behind Envoy. Their commands are authorised by TACACS+ and logged with the administrator's name. Two accounts were used in the trials: \code{noc01} is refused configuration access on the site A switch, simulated in EVE-NG (scenario 20), and \code{itadm01} can change a configuration in the lab (scenario 22). These trials also revealed that \code{noc01} could read secrets, a fault that was fixed and is described in Section~\ref{s:erreurs}.
+Network devices do not sit behind Envoy. Their commands are authorised by TACACS+ and logged with the administrator's name. Two accounts were used in the trials: \code{noc01} is refused configuration access on the site A switch, simulated in EVE-NG (scenario 20), and \code{itadm01} changes the configuration of that same switch (scenario 22). These trials also revealed that \code{noc01} could read secrets, a fault that was fixed and is described in Section~\ref{s:erreurs}.
 
-\todo{TACACS+ server configuration and list of commands allowed to each account}
+The server, \code{tac\_plus-ng}, runs on the access server of site A, at address \code{10.1.60.30}, port 49. It accepts only the networks of the devices, with a shared key. Each account receives a profile, and anything a profile does not allow is refused (Listing~\ref{l:tacsrv}).
+
+\begin{excerpt}
+\caption{TACACS+ server configuration, shortened and without the key}\label{l:tacsrv}
+\begin{verbatim}
+device reseau {
+    address = 10.1.60.0/24, 10.1.10.0/24, 10.2.10.0/24, 10.3.10.0/24, ...
+    key = "..." }
+profile noc { script { if (service == shell) {
+    if (cmd =~ /^show (version|vlan|interfaces|ip|mac|clock)( |$)/) permit
+    if (cmd =~ /^(ping|traceroute) /) permit
+    if (cmd =~ /^(exit|logout|quit)( |$)/) permit
+    deny } deny } }
+\end{verbatim}
+\end{excerpt}
+
+\begin{tbl}{Commands allowed to each account}{t:taccmd}
+\begin{tabularx}{\linewidth}{LP{3.2cm}P{4.6cm}}\toprule
+Command & \code{itadm01} (\code{netadmin}) & \code{noc01} (\code{noc})\\\midrule
+\code{show version}, \code{vlan}, \code{interfaces}, \code{ip}, \code{mac}, \code{clock} & Yes & Yes\\
+\code{ping}, \code{traceroute}, \code{exit} & Yes & Yes\\
+\code{show running-config} & Yes & No, it displays secrets\\
+\code{configure terminal} and any change & Yes & No\\\bottomrule
+\end{tabularx}\end{tbl}
+
+The list of \code{noc01} names what is allowed, not what is forbidden: a forgotten command is therefore refused (Table~\ref{t:taccmd}). On the switch side, every command is sent to the server before it runs, including in configuration mode, then recorded (Listing~\ref{l:tacsw}).
+
+\begin{excerpt}
+\caption{TACACS+ settings of the site A switch, excerpt}\label{l:tacsw}
+\begin{verbatim}
+aaa authentication login default group tacacs+ local
+aaa authorization config-commands
+aaa authorization commands 15 default group tacacs+ local
+aaa accounting commands 15 default start-stop group tacacs+
+\end{verbatim}
+\end{excerpt}
+
+The word \code{local} covers a failure: if the server no longer answers, an emergency account stored on the switch still gives access. One limit remains, because these accounts use only a password, without the second factor required for sensitive applications.
 
 Listing~\ref{l:noc} comes from the log server of site A. On 25 December 2026, \code{noc01} displays the list of VLANs, which is allowed, then tries to enter configuration mode and the command is refused.
 
