@@ -26,6 +26,13 @@
 | 5 | Same user, no certificate sent (Cancel in the browser) | 403 `device` | [scenario_05](evidence/scenario_05/) |
 | 15 | `finance` after 20:00 | 403 `hours` | [scenario_15](evidence/scenario_15/) |
 
+The log server of Site A kept two of these denials. The request number links Envoy, which says who and where, to OPA, which says why ([screenshots](evidence/site-c-logs/), UTC time):
+
+| Scenario | Envoy: time, client, device, page | Request | OPA |
+|---|---|---|---|
+| 15 | 21:08:40, `admin01` from `10.3.40.10`, `ADMIN-PC-01`, `finance` | `cb0cdc79-...` | `hours` |
+| 5 | 21:18:31, `admin01` from `10.3.40.10`, no certificate, `records` | `8e7b0e1b-...` | `device` |
+
 Not played yet: the `zone` half of scenario 15, and scenario 7 (agent stopped).
 
 Type the whole address, with `https://`. Without it the browser tries port 80, which the firewalls drop, and the page loads forever.
