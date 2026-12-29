@@ -1,0 +1,17 @@
+sequenceDiagram
+  participant A as Agent du PC
+  participant C as Collecteur
+  participant O as OPA
+  participant E as Envoy
+  Note over C: L'administrateur enregistre<br/>le terminal et son propriétaire
+  loop Toutes les 30 secondes
+    A->>C: 4 faits de santé, en TLS mutuel
+    C->>C: Nom lu dans le certificat,<br/>date de sa propre horloge
+  end
+  loop Toutes les 2 secondes
+    C->>O: État de tous les terminaux
+  end
+  loop À chaque requête
+    E->>O: Utilisateur, terminal, adresse, application
+    O-->>E: Oui, ou non avec les raisons
+  end
