@@ -17,6 +17,7 @@
 | `vyos-b.stage5.example` | Router: TACACS+ logins. Loaded on 30 December, read the warning below |
 | `portal/` | Public portal in the DMZ: the page and the nginx config |
 | `sw-b.txt` | Cisco IOL L2 switch. **Not tested yet** |
+| `sw-b.aaa.example` | Its administrator logins with TACACS+ and a local backup, for the day a Cisco switch replaces the bridge |
 | `Site-B.unl` | EVE-NG lab: the router and three PCs |
 | `sw-b-bridge.sh` | Makes the lab's `sw-b` network act as the VLAN switch, until we have the IOL image. It also plugs in the real PCs and the portal server |
 | `sw-b-security.sh` | Switch protections for this bridge. See [switch security](../../docs/switch-security.md) |

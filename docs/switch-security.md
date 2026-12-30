@@ -18,7 +18,8 @@ We use no DHCP: addresses are typed by hand. So DHCP snooping only blocks false 
 | Switch | Cisco, in EVE-NG | Linux bridge | Cisco, in EVE-NG |
 | File | `sites/site-a/sw-a.security.txt` | `sites/site-b/sw-b-security.sh` | `sites/site-c/sw-c.security.txt` |
 | Tested | **Yes, on 27 December**, on the real switch ([screenshots](../tests/evidence/switch-site-a/)) | **Yes, on 30 December**, on the real EVE-NG VM ([screenshot](../tests/evidence/switch-site-b/)) | **Yes, on 27 December**, on the real switch |
-| `login block-for` | Yes | No SSH on this switch | No SSH on this switch |
+| `login block-for` | Yes | No SSH on this switch | In `sw-c.aaa.example`, not loaded yet |
+| TACACS+ logins, local backup | Yes, in `switch.cfg.example` | Ready in `sw-b.aaa.example`: the bridge itself has no AAA | Ready in `sw-c.aaa.example`, **not loaded yet** |
 
 **Our Cisco image may not support everything.** It has no ARP inspection. Port security, VLAN hardening and DHCP snooping work on it: tested at Site C. A command can also be accepted and do nothing. A protection counts as done only when its attack fails.
 
@@ -46,6 +47,28 @@ bash sw-b-security.sh on
 While it waits, make each PC ping its router: it learns their cards. A port whose PC is off stays closed: start the PC, then run it again. The simulated `student` must use `10.2.20.11`, because the real PC has `10.2.20.10`. Run it again at each start of the lab. `status` shows the blocked packets, and `off` removes everything.
 
 When a Cisco switch replaces the bridge, `sw-c.security.txt` is the model.
+
+## Administrator logins
+
+Over SSH, a switch asks the TACACS+ server first. `local` comes second: the account `secours` works only when the server does not answer. The console always uses `secours`.
+
+| Switch | Address | Server |
+|---|---|---|
+| Site A | `10.1.60.2` | `10.1.60.30`, port 49 |
+| Site B | `10.2.10.2` | the same, through IPsec |
+| Site C | `10.3.10.2` | the same, through IPsec |
+
+Site B's path was tested on 31 December, from `10.2.10.2` to the real server ([output](../tests/evidence/f5-switch-aaa/site-b-path.txt)): the server knows this address and our key. The Cisco lines were not run at Site B, which has no Cisco image.
+
+To load a file, use the console and keep it open. The first `ssh` may need the old algorithms of this image: `-oKexAlgorithms=+diffie-hellman-group14-sha1,diffie-hellman-group1-sha1 -oHostKeyAlgorithms=+ssh-rsa -c aes128-cbc`. Then, from the IT admin PC (`10.2.15.10`):
+
+| # | Test | Expected |
+|---|---|---|
+| 1 | SSH as `itadm01`, then `configure terminal` | Allowed |
+| 2 | SSH as `noc01`: `show vlan brief`, then `configure terminal` | Allowed, then refused |
+| 3 | SSH as `secours`, server on | **Refused**: the server answers, so the local account is not used |
+| 4 | From the console: `tacacs server ZT-CORE`, `address ipv4 10.1.60.31`. SSH as `secours` | Allowed after a few seconds: the backup works |
+| 5 | Put `address ipv4 10.1.60.30` back, then test 1 again | Allowed |
 
 ## Prove it
 
