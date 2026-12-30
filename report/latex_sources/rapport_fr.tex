@@ -79,11 +79,99 @@ Le projet est dans un dépôt Git privé. Les adresses et les droits d'accès so
 
 Chaque groupe d'utilisateurs a son VLAN, et les zones du pare-feu VyOS refusent par défaut ce qui passe d'un groupe à l'autre. Les routeurs des trois sites se rejoignent par IPsec, chiffré en AES-256-GCM. Deux preuves sont déjà disponibles dans la section~\ref{s:preuves} : un invité bloqué devant le réseau des étudiants, et une capture où aucune adresse du campus n'est lisible.
 
-\todo{plan d'adressage et liste des VLAN de chaque site}
+\subsection{Une adresse qui dit le site et le groupe}\label{s:adressage}
 
-\todo{extrait de la configuration des zones VyOS, avec la règle de refus par défaut}
+Chaque sous-réseau s'écrit \code{10.}\emph{site}\code{.}\emph{VLAN}\code{.0/24}, avec le site A en 1, le site B en 2 et le site C en 3. La passerelle est toujours l'adresse \code{.1} de VyOS. L'adresse \code{10.2.20.10} se lit donc sans documentation : site B, VLAN 20, un étudiant. Le tableau~\ref{t:vlan} montre que chaque site n'a que les VLAN dont il a besoin. Les serveurs sont tous au site A, et le portail public est seul dans la DMZ du site B.
 
-\todo{paramètres des tunnels IPsec et configuration des passerelles WireGuard}
+\begin{tbl}{VLAN et zones de chaque site}{t:vlan}
+\begin{tabularx}{\linewidth}{P{1.2cm}P{2.6cm}Lccc}\toprule
+VLAN & Zone & Contenu & Site A & Site B & Site C\\\midrule
+10 & \code{MGMT} & Routeurs et \emph{switchs} & Oui & Oui & Oui\\
+15 & \code{ITADMIN} & Administrateurs IT & -- & Oui & --\\
+20 & \code{STUDENTS} & Étudiants & -- & Oui & Oui\\
+30 & \code{FACULTY} & Enseignants & -- & Oui & Oui\\
+40 & \code{ADMIN} & Personnel administratif & -- & Oui & Oui\\
+50 & \code{GUESTS} & Invités & -- & Oui & Oui\\
+60 & \code{ZTCORE} & Keycloak, Envoy, OPA, posture, TACACS+ & Oui & -- & --\\
+70 & \code{APPS} & Applications & Oui & -- & --\\
+80 & \code{DMZ} & Portail public & -- & Oui & --\\
+90 & \code{MON} & Journaux & Oui & -- & --\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Côté extérieur, chaque routeur a l'adresse \code{172.16.}\emph{site}\code{.2}. Les tunnels IPsec utilisent trois petits réseaux \code{/30} pris dans \code{10.255.0.0/24}, et WireGuard utilise \code{10.200.0.0/24}. Les réseaux de nos domiciles n'apparaissent nulle part dans ce plan.
+
+\subsection{Tout est refusé, sauf ce qui est écrit}\label{s:zones}
+
+Dans VyOS, chaque VLAN forme une zone. Entre deux zones, un paquet passe seulement si une règle écrite pour ce couple l'autorise. Sinon, il est jeté et noté dans le journal. L'extrait~\ref{l:zones} montre le cas des invités du site B : la zone refuse tout, puis une seule règle leur ouvre le portail public, en HTTPS.
+
+\begin{excerpt}
+\caption{Zones de VyOS-B : refus par défaut, puis une seule ouverture}\label{l:zones}
+\begin{verbatim}
+set firewall global-options state-policy established action 'accept'
+set firewall zone GUESTS member interface 'eth1.50'
+set firewall zone GUESTS default-action 'drop'
+set firewall zone GUESTS default-log
+
+set firewall ipv4 name GUESTS-DMZ default-action 'drop'
+set firewall ipv4 name GUESTS-DMZ rule 10 action 'accept'
+set firewall ipv4 name GUESTS-DMZ rule 10 protocol 'tcp'
+set firewall ipv4 name GUESTS-DMZ rule 10 destination address '10.2.80.10'
+set firewall ipv4 name GUESTS-DMZ rule 10 destination port '443'
+set firewall zone DMZ from GUESTS firewall name 'GUESTS-DMZ'
+\end{verbatim}
+\end{excerpt}
+
+La première ligne laisse revenir les réponses aux connexions déjà acceptées. Sans elle, il faudrait ouvrir aussi le sens du retour. Aucune ligne ne relie \code{GUESTS} à la zone des tunnels : un invité ne peut donc joindre ni le site A ni le site C. Les étudiants, les enseignants et le personnel n'atteignent au site A que quatre services (tableau~\ref{t:ouvertures}). Les applications n'y figurent pas, ce qui oblige à passer par Envoy.
+
+\begin{tbl}{Ouvertures du site B vers les autres zones}{t:ouvertures}
+\begin{tabularx}{\linewidth}{P{4.4cm}LP{4.6cm}}\toprule
+Depuis & Vers & Ports\\\midrule
+Étudiants, enseignants, personnel, administrateurs IT & Envoy, collecteur de posture, DNS et serveur de temps du site A & TCP 443, TCP 8443, TCP et UDP 53, UDP 123\\
+Administrateurs IT, en plus & VLAN 10 des trois sites & TCP 22\\
+Routeur et \emph{switch} & TACACS+, journaux et serveur de temps du site A & TCP 49, UDP 514, UDP 123\\
+Invités & Portail public & TCP 443\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Nous avons vérifié ces ouvertures en labo, avec 28 essais faits avant et après le chargement des règles : 12 étaient conformes avant, 28 après.
+
+\subsection{IPsec entre les routeurs, WireGuard entre les domiciles}\label{s:ipsec}
+
+Les trois sites tournent sur trois PC, dans trois domiciles. Il faut donc deux tunnels l'un dans l'autre. WireGuard remplace la liaison d'un opérateur : il relie les trois PC à travers Internet. IPsec, à l'intérieur, appartient au campus : il va de routeur à routeur et protégerait le trafic de la même façon sur une vraie liaison louée. Le tableau~\ref{t:ipsec} donne ses réglages, identiques sur les trois routeurs.
+
+\begin{tbl}{Paramètres des tunnels IPsec}{t:ipsec}
+\begin{tabularx}{\linewidth}{P{4.2cm}P{4.6cm}L}\toprule
+Paramètre & Valeur & Raison\\\midrule
+Échange de clés & IKEv2 & Version actuelle du protocole\\
+Chiffrement & AES-256-GCM & Chiffre et contrôle l'intégrité en une fois\\
+Groupe Diffie-Hellman & 19, courbe elliptique 256 bits & Clés courtes pour une bonne sécurité\\
+PFS & Oui, groupe 19 & Une clé volée n'ouvre pas les échanges passés\\
+Authentification & Clé partagée, une par liaison & Une clé perdue n'expose qu'une liaison\\
+Interface & VTI, MTU de 1350 octets & Le pare-feu voit une zone \code{VPN}, et les paquets ne sont pas découpés\\
+Panne d'un voisin & Contrôle toutes les 15 secondes, puis relance & Le tunnel revient sans intervention\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Les deux routeurs d'une liaison ont le droit d'ouvrir le tunnel. Au début, un seul l'avait, et le tunnel restait fermé quand l'autre redémarrait. Si IPsec tombe, rien ne passe en clair : l'interface VTI disparaît avec lui, et le pare-feu n'accepte vers l'extérieur que des pings et IPsec.
+
+Aux sites A et B, WireGuard tourne sur la machine virtuelle EVE-NG, qui sert de passerelle. Au site C, il tourne sur le PC portable, qui est aussi le point central : les deux autres se connectent à lui. Notre premier essai plaçait WireGuard dans Windows. Il a montré que le relais de paquets de Windows laissait aussi entrer les autres PC dans le réseau du domicile. La passerelle Linux a donc son propre pare-feu, chargé avant l'ouverture du tunnel (extrait~\ref{l:passerelle}).
+
+\begin{excerpt}
+\caption{Pare-feu de la passerelle WireGuard, abrégé}\label{l:passerelle}
+\begin{verbatim}
+iifname $LAB oifname $WG  ip saddr $VYOS  ip daddr $SITES jump ipsec_only
+iifname $WG  oifname $LAB ip saddr $SITES ip daddr $VYOS  jump ipsec_only
+iifname { $LAB, $WG } counter drop      # nothing else leaves: home, Internet
+oifname { $LAB, $WG } counter drop      # nothing else enters
+
+chain ipsec_only {
+  ct state established,related accept
+  icmp type echo-request accept
+  udp dport { 500, 4500 } accept
+  ip protocol esp accept
+  counter drop }
+\end{verbatim}
+\end{excerpt}
+
+Le routeur et les autres sites n'échangent que des pings et de l'IPsec, et tout le reste est compté puis jeté. Au site A, cinq pings envoyés par VyOS vers la box du domicile ont atteint la passerelle, et aucun n'en est sorti.
 
 \subsection{Le switch protège les voisins d'un même VLAN}\label{s:switch}
 
@@ -112,7 +200,21 @@ Protection & Attaque & Ce que montre le \emph{switch}\\\midrule
 
 La liste d'exceptions de \code{login block-for} évite un effet pervers : sans elle, un attaquant pourrait se tromper exprès pour empêcher les administrateurs d'entrer. La protection du site A reste partielle, car ses serveurs partagent aussi des réseaux VMware. Le \emph{switch} ne contrôle que les trames qui le traversent.
 
-\todo{les mêmes protections au site B}
+Au site B, un pont Linux de la VM EVE-NG tient le rôle du \emph{switch}, et des règles \code{nftables} y remplacent les commandes Cisco. Le 30 décembre, nous avons lancé les mêmes attaques depuis le vrai PC étudiant, sans puis avec les protections, en comptant les trames arrivées sur le port du routeur (tableau~\ref{t:switchb}).
+
+\begin{tbl}{Trames d'attaque arrivées au routeur du site B, le 30 décembre 2026}{t:switchb}
+\begin{tabularx}{\linewidth}{LP{2.6cm}P{2.6cm}}\toprule
+Attaque & Sans protection & Avec\\\midrule
+Fausse offre DHCP & 1 & 0\\
+Autre carte réseau sur le même port & 9 & 0\\
+Trame marquée VLAN 20 par le PC & 2 & 0\\
+Trame marquée VLAN 40 par le PC & 0 & 0\\\bottomrule
+\end{tabularx}\end{tbl}
+
+La dernière ligne vaut 0 dès le départ, car le port de l'étudiant n'appartient pas au VLAN 40. Pendant l'essai, les PC normaux joignaient toujours leur routeur. Ces règles disparaissent au redémarrage du labo, et il faut alors relancer le script.
+
+\begin{figure}[htbp]\centering\includegraphics[width=.8\linewidth]{img/switch-site-b.png}
+\caption{Attaques contre le \emph{switch} du site B, et paquets jetés}\label{f:switchb}\end{figure}
 
 \section{Comptes et second facteur dans Keycloak}\label{s:keycloak}
 
@@ -433,6 +535,19 @@ aaa accounting commands 15 default start-stop group tacacs+
 \end{excerpt}
 
 Le mot \code{local} prévoit la panne : si le serveur ne répond plus, un compte de secours enregistré sur le \emph{switch} permet encore d'entrer. Une limite demeure, car ces comptes utilisent seulement un mot de passe, sans le deuxième facteur demandé pour les applications sensibles.
+
+Le même serveur ne donne pas la même protection sur un routeur. VyOS lit seulement le niveau de privilège renvoyé à la connexion, puis n'interroge plus le serveur commande par commande. Or notre serveur donne le niveau 15 aux deux comptes, comme le \emph{switch} le demande. Nous l'avons essayé sur une copie isolée de VyOS-B, avec une clé de test (tableau~\ref{t:tacvyos}) : \code{noc01} y devenait administrateur complet. Avec le niveau 1 pour les seules adresses des routeurs, il ne garde que la lecture. TACACS+ n'est donc pas encore activé sur le routeur du site B, tant que le serveur du site A n'a pas reçu cette correction.
+
+\begin{tbl}{Droits de \code{noc01} sur VyOS selon le niveau reçu, en labo}{t:tacvyos}
+\begin{tabularx}{\linewidth}{LP{4.2cm}P{4.2cm}}\toprule
+Essai & Niveau 15 & Niveau 1\\\midrule
+\code{show version} & Accepté & Accepté\\
+Lire les secrets de la configuration & 4 lignes lues & Aucune\\
+Ajouter une interface & Accepté & Refusé\\
+Passer \code{root} avec \code{sudo} & Accepté & Refusé\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Serveur arrêté, le compte local du routeur permettait toujours d'entrer.
 
 L'extrait~\ref{l:noc} vient du serveur de journaux du site A. Le 25 décembre 2026, \code{noc01} affiche la liste des VLAN, ce qui lui est permis, puis tente d'entrer en configuration et se voit refuser la commande.
 

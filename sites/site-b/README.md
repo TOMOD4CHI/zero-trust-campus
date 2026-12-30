@@ -14,6 +14,7 @@
 | `vyos-b.stage2.example` | Router: IPsec tunnels, to load after stage 1 with the real keys |
 | `vyos-b.stage3.txt` | Router: what Site B may reach, to load after stage 2 |
 | `vyos-b.stage4.txt` | Router: the campus time server, to load after stage 3 |
+| `vyos-b.stage5.example` | Router: TACACS+ logins. **Wait for the server fix**, see below |
 | `portal/` | Public portal in the DMZ: the page and the nginx config |
 | `sw-b.txt` | Cisco IOL L2 switch. **Not tested yet** |
 | `Site-B.unl` | EVE-NG lab: the router and three PCs |
@@ -28,6 +29,35 @@ Boot VyOS Stream 2026.11 with `eth0` on the WAN side and `eth1` as the trunk. Ty
 Then load `vyos-b.stage2.example`, with the real keys inside. After it, load `vyos-b.stage3.txt` and `vyos-b.stage4.txt` the same way. If a commit prints `Commit failed`, don't save.
 
 **A router that keeps its config, in EVE-NG:** the live ISO forgets everything at power-off. In VirtualBox, install VyOS on a disk, load the four stages and `save`. Then, on the EVE VM, `qemu-img convert -f vdi -O qcow2` that disk to `/opt/unetlab/addons/qemu/vyos-2026.11/virtioa.qcow2`, and wipe the node. VyOS also remembers the PCI slot of each card, and EVE-NG uses other slots than VirtualBox: before the first start, mount the disk with `qemu-nbd` and change `enp0s3` to `enp0s2`, then `enp0s8` to `enp0s3`, in `/config/interface-mapping.json` and `/etc/systemd/network/10-vyos-eth*.link`. Otherwise `eth1` never appears and the config does not load. **This disk holds the real IPsec keys: never share it.**
+
+**The router beside EVE-NG:** without nested virtualization, VyOS takes 17 minutes to boot inside EVE-NG and freezes when the PC is busy. As its own VirtualBox VM it boots in about 2 minutes. Give it **one processor** (the EVE VM and the PCs too: with two, they froze on this PC) and two cards: the network of the EVE VM's card 2 (`ztc-b-wan`), then `ztc-b-router`, which is also the EVE VM's card 6 (`eth5`), all in promiscuous mode "Allow All". Start only the PCs of the lab, not its router, then run `sw-b-bridge.sh`.
+
+**TACACS+ on VyOS, tested on 30 December 2026** on an isolated copy of VyOS-B, with the repo's server and a test key. VyOS reads the privilege level at login and never asks the server about each command:
+
+| `noc01` on VyOS | Level 15, the server today | Level 1 on the routers |
+|---|---|---|
+| `show version` | yes | yes |
+| Reads the keys in `config.boot` | **yes** | no |
+| Changes the config | **yes** | no |
+| `sudo` | **yes** | no |
+
+`itadm01` keeps every right in both cases, and the local account still works with the server stopped ([screenshot](../../tests/evidence/f5-tacacs/1-noc01-on-vyos.png)). **Don't load stage 5 before the server is fixed.** The fix we tested, in `tac_plus-ng.cfg`:
+
+1. Remove `10.255.0.2/32` and `10.255.0.6/32` from `device reseau`: an address may appear only once.
+2. Add a device with the same key and only the routers:
+
+   ```
+   device routeurs {
+       address = 10.1.60.1/32, 10.2.10.1/32, 10.3.10.1/32, 10.255.0.2/32, 10.255.0.6/32
+       key = "..."
+   }
+   ```
+
+3. In `profile noc`, replace the first line with:
+
+   ```
+   if (cmd == "") { if (device == routeurs) set priv-lvl = 1 else set priv-lvl = 15 permit }
+   ```
 
 **Real machines**, each in its own VirtualBox VM on Ubuntu 24.04, with one card on an internal network:
 
