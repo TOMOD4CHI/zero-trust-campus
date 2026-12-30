@@ -46,7 +46,7 @@ B & Campus principal & Réseaux des utilisateurs, administrateurs IT, portail pu
 C & Annexe & Réseaux des utilisateurs et un vrai PC portable du personnel\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Quatre couches se superposent, et le tableau~\ref{t:couches} montre que seule la dernière autorise quelqu'un. WireGuard joue le rôle d'Internet. Aucun routeur du campus ne l'exécute : il est installé sur une passerelle extérieure, pour que le campus simulé ne touche jamais un vrai réseau domestique. Nous l'avons vérifié sur la vraie passerelle du site A : cinq pings de VyOS-A vers la box y sont arrivés, le pare-feu les a tous jetés et aucun n'est sorti. La passerelle du site C sert aussi de hub. Tout le trafic entre les sites passe donc par elle, chiffré par IPsec, et la section~\ref{s:perf} explique ce que ce détour limite.
+Quatre couches se superposent, et le tableau~\ref{t:couches} montre que seule la dernière autorise quelqu'un. WireGuard joue le rôle d'Internet. Aucun routeur du campus ne l'exécute : il est installé sur une passerelle extérieure, pour que le campus simulé ne touche jamais un vrai réseau domestique. Nous l'avons vérifié sur les vraies passerelles des sites A et B : à chaque fois, cinq pings du routeur vers la box y sont arrivés, le pare-feu les a tous jetés et aucun n'est sorti. La passerelle du site C sert aussi de hub. Tout le trafic entre les sites passe donc par elle, chiffré par IPsec, et la section~\ref{s:perf} explique ce que ce détour limite.
 
 \begin{tbl}{Ce que fait chaque couche, et ce qu'elle ne fait pas}{t:couches}
 \begin{tabularx}{\linewidth}{P{2.6cm}P{3.2cm}LP{3.3cm}}\toprule
@@ -132,7 +132,7 @@ Routeur et \emph{switch} & TACACS+, journaux et serveur de temps du site A & TCP
 Invités & Portail public & TCP 443\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Nous avons vérifié ces ouvertures en labo, avec 28 essais faits avant et après le chargement des règles : 12 étaient conformes avant, 28 après.
+Nous avons vérifié ces ouvertures en labo, avec 28 essais faits avant et après le chargement des règles : 12 étaient conformes avant, 28 après. Le 30 décembre, un vrai PC placé dans le VLAN des invités a ouvert \code{https://portal.campus.internal} avec un certificat signé par notre autorité. Ses essais en SSH vers le portail, le routeur et un PC d'administrateur ont été jetés et notés par VyOS-B.
 
 \subsection{IPsec entre les routeurs, WireGuard entre les domiciles}\label{s:ipsec}
 
@@ -171,7 +171,7 @@ chain ipsec_only {
 \end{verbatim}
 \end{excerpt}
 
-Le routeur et les autres sites n'échangent que des pings et de l'IPsec, et tout le reste est compté puis jeté. Au site A, cinq pings envoyés par VyOS vers la box du domicile ont atteint la passerelle, et aucun n'en est sorti.
+Le routeur et les autres sites n'échangent que des pings et de l'IPsec, et tout le reste est compté puis jeté. Aux sites A et B, cinq pings envoyés par VyOS vers la box du domicile ont atteint la passerelle, et aucun n'en est sorti.
 
 \subsection{Le switch protège les voisins d'un même VLAN}\label{s:switch}
 
@@ -506,6 +506,7 @@ device reseau {
     address = 10.1.60.0/24, 10.1.10.0/24, 10.2.10.0/24, 10.3.10.0/24, ...
     key = "..." }
 profile noc { script { if (service == shell) {
+    if (cmd == "") { set priv-lvl = 15 permit }
     if (cmd =~ /^show (version|vlan|interfaces|ip|mac|clock)( |$)/) permit
     if (cmd =~ /^(ping|traceroute) /) permit
     if (cmd =~ /^(exit|logout|quit)( |$)/) permit
@@ -536,7 +537,7 @@ aaa accounting commands 15 default start-stop group tacacs+
 
 Le mot \code{local} prévoit la panne : si le serveur ne répond plus, un compte de secours enregistré sur le \emph{switch} permet encore d'entrer. Une limite demeure, car ces comptes utilisent seulement un mot de passe, sans le deuxième facteur demandé pour les applications sensibles.
 
-Le même serveur ne donne pas la même protection sur un routeur. VyOS lit seulement le niveau de privilège renvoyé à la connexion, puis n'interroge plus le serveur commande par commande. Or notre serveur donne le niveau 15 aux deux comptes, comme le \emph{switch} le demande. Nous l'avons essayé sur une copie isolée de VyOS-B, avec une clé de test (tableau~\ref{t:tacvyos}) : \code{noc01} y devenait administrateur complet. Avec le niveau 1 pour les seules adresses des routeurs, il ne garde que la lecture. TACACS+ n'est donc pas encore activé sur le routeur du site B, tant que le serveur du site A n'a pas reçu cette correction.
+Le même serveur ne donne pas la même protection sur un routeur. VyOS lit seulement le niveau de privilège renvoyé à la connexion, puis n'interroge plus le serveur commande par commande. Or notre serveur donne le niveau 15 aux deux comptes, comme le \emph{switch} le demande. Nous l'avons essayé sur une copie isolée de VyOS-B, avec une clé de test (tableau~\ref{t:tacvyos}) : \code{noc01} y devenait administrateur complet. Avec le niveau 1 pour les seules adresses des routeurs, il ne garde que la lecture. Le routeur du site B est réglé pour le vrai serveur depuis le 30 décembre, mais la connexion n'a pas encore été essayée entre les deux sites. La correction du niveau reste à faire sur le serveur ; en attendant, ce routeur n'est administrable que depuis sa console, et non par SSH.
 
 \begin{tbl}{Droits de \code{noc01} sur VyOS selon le niveau reçu, en labo}{t:tacvyos}
 \begin{tabularx}{\linewidth}{LP{4.2cm}P{4.2cm}}\toprule
@@ -547,7 +548,7 @@ Ajouter une interface & Accepté & Refusé\\
 Passer \code{root} avec \code{sudo} & Accepté & Refusé\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Serveur arrêté, le compte local du routeur permettait toujours d'entrer.
+Sans réponse du serveur, le compte local permet toujours d'entrer, en labo comme sur le vrai VyOS-B.
 
 L'extrait~\ref{l:noc} vient du serveur de journaux du site A. Le 25 décembre 2026, \code{noc01} affiche la liste des VLAN, ce qui lui est permis, puis tente d'entrer en configuration et se voit refuser la commande.
 
@@ -626,7 +627,7 @@ Un journal ne doit pas devenir une fuite. OPA efface l'en-tête \code{Authorizat
 
 Un service en panne refuse lui aussi les requêtes. Pour chaque scénario, nous cherchons donc deux preuves : ce que voit l'utilisateur, et la raison inscrite dans un journal ou sur la page 403. GitHub relance les tests du tableau~\ref{t:auto} à chaque modification.
 
-\begin{tbl}{Tests automatiques, dernier passage le 27 décembre 2026}{t:auto}
+\begin{tbl}{Tests automatiques, dernier passage le 30 décembre 2026}{t:auto}
 \begin{tabularx}{\linewidth}{Lc}\toprule
 Test & Réussis\\\midrule
 Règles OPA, avec les vrais fichiers de droits et d'adresses & 35 sur 35\\
@@ -642,7 +643,7 @@ Dans le test d'ensemble, seule la connexion Keycloak est remplacée, le test sig
 
 Tous les scénarios du tableau~\ref{t:scenarios} n'ont pas la même force. « Réel » désigne un essai sur les équipements des sites, dans leur configuration finale ou presque. « Labo » utilise les fichiers du projet sur des machines de test ou des conteneurs. « Règle » signifie que seule la règle OPA a été testée, avec une horloge et des données choisies.
 
-\begin{tbl}{État des 22 scénarios au 27 décembre 2026}{t:scenarios}
+\begin{tbl}{État des 22 scénarios au 30 décembre 2026}{t:scenarios}
 \begin{tabularx}{\linewidth}{rLP{4.7cm}l}\toprule
 N\textsuperscript{o} & Scénario & Résultat attendu & Niveau\\\midrule
 1 & Un étudiant ouvre le LMS & 200 & Réel\\
@@ -651,7 +652,7 @@ N\textsuperscript{o} & Scénario & Résultat attendu & Niveau\\\midrule
 4 & Le personnel, toutes conditions réunies & 200 & Labo\\
 5 & Aucun certificat, ou terminal inconnu & 403 \code{device} & Réel\\
 6 & Pare-feu du terminal coupé & 403 \code{posture} & Labo\\
-7 & Agent arrêté depuis plus de 5 minutes & 403 \code{stale} & Règle\\
+7 & Agent arrêté depuis plus de 5 minutes & 403 \code{stale} & Réel\\
 8 & Pare-feu coupé pendant la session & 403 au clic suivant & Labo\\
 9 & Un invité vise le réseau des étudiants & Bloqué, journalisé & Réel\\
 10 & Accès direct à une application, sans Envoy & Bloqué & Réel\\
@@ -662,16 +663,18 @@ N\textsuperscript{o} & Scénario & Résultat attendu & Niveau\\\midrule
 15 & Finance depuis un autre réseau, ou la nuit & 403 \code{zone}, \code{hours} & Labo\\
 16 & Même utilisateur, même PC, sites B et C & Même décision & Règle\\
 17 & Écoute du lien entre les sites & Seulement du trafic chiffré & Réel\\
-18 & Tunnel IPsec coupé & Rien ne passe en clair & Labo\\
+18 & Tunnel IPsec coupé & Rien ne passe en clair & Réel\\
 19 & Un étudiant lit le dossier d'un autre & 403 \code{ownership} & Réel\\
 20 & \code{noc01} veut configurer un équipement & Refusé, journalisé & Réel\\
 21 & Un étudiant tente SSH vers un routeur & Bloqué, journalisé & Réel\\
 22 & \code{itadm01} change une configuration & Accepté, journalisé & Réel\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Treize scénarios ont été joués en conditions réelles, sept en labo et deux au niveau de la règle. Les scénarios 1, 2, 5, 12, 13 et 19 l'ont été à la suite sur le vrai serveur du site A, le 27 décembre à 21~h~55. Un programme lancé sur ce serveur se connecte comme \code{stu02}, avec le certificat de \code{STU-PC-02} et un code à usage unique. Il ne traverse donc pas le réseau d'un autre site. Le terminal révoqué a été refusé 1,4 seconde après la révocation, en pleine session. Pour le 22, le journal TACACS+ garde chaque commande tapée par \code{itadm01} pour protéger le \emph{switch} (section~\ref{s:switch}).
+Quinze scénarios ont été joués en conditions réelles, six en labo et un au niveau de la règle. Les scénarios 1, 2, 5, 12, 13 et 19 l'ont été à la suite sur le vrai serveur du site A, le 27 décembre à 21~h~55. Un programme lancé sur ce serveur se connecte comme \code{stu02}, avec le certificat de \code{STU-PC-02} et un code à usage unique. Il ne traverse donc pas le réseau d'un autre site. Le terminal révoqué a été refusé 1,4 seconde après la révocation, en pleine session. Pour le 22, le journal TACACS+ garde chaque commande tapée par \code{itadm01} pour protéger le \emph{switch} (section~\ref{s:switch}).
 
 Le même soir, un membre du personnel a aussi travaillé depuis un autre site. \code{admin01} utilisait le poste \code{ADMIN-PC-01} du site C, dans le réseau du personnel, et chaque requête traversait le tunnel IPsec vers le site A. Après le mot de passe, Keycloak a exigé un deuxième facteur avant d'ouvrir les dossiers. Avec le même utilisateur mais sans certificat, les dossiers ont répondu 403 \code{device} : le scénario 5 est donc vérifié depuis un autre site aussi. La finance a répondu 403 \code{hours} peu après 22~h. Les lignes 3 et 15 restent au niveau « Labo », car seule une moitié de chacune a été jouée ainsi : une connexion sans le code ne peut pas être obtenue depuis le navigateur, et le refus pour une mauvaise zone n'a pas été essayé.
+
+Le 30 décembre, deux autres scénarios ont été joués depuis le site C. Pour le 7, l'agent du PC du personnel a été arrêté à 0~h~00, et la page des dossiers répondait 403 \code{stale} à 0~h~05. Pour le 18, le tunnel vers le site A a été désactivé sur VyOS-C : le navigateur n'atteignait plus les dossiers, et une écoute de 90 secondes sur WireGuard n'a relevé aucun paquet portant une adresse du campus.
 
 Pour le 21, le PC étudiant du site C, une petite machine simulée, envoie le premier paquet d'une connexion SSH à son routeur, \code{10.3.20.1}. Les cinq tentatives expirent, et VyOS-C note les paquets rejetés par la règle qui n'autorise que le ping.
 

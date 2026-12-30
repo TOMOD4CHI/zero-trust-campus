@@ -14,7 +14,7 @@
 | `vyos-b.stage2.example` | Router: IPsec tunnels, to load after stage 1 with the real keys |
 | `vyos-b.stage3.txt` | Router: what Site B may reach, to load after stage 2 |
 | `vyos-b.stage4.txt` | Router: the campus time server, to load after stage 3 |
-| `vyos-b.stage5.example` | Router: TACACS+ logins. **Wait for the server fix**, see below |
+| `vyos-b.stage5.example` | Router: TACACS+ logins. Loaded on 30 December, read the warning below |
 | `portal/` | Public portal in the DMZ: the page and the nginx config |
 | `sw-b.txt` | Cisco IOL L2 switch. **Not tested yet** |
 | `Site-B.unl` | EVE-NG lab: the router and three PCs |
@@ -41,7 +41,7 @@ Then load `vyos-b.stage2.example`, with the real keys inside. After it, load `vy
 | Changes the config | **yes** | no |
 | `sudo` | **yes** | no |
 
-`itadm01` keeps every right in both cases, and the local account still works with the server stopped ([screenshot](../../tests/evidence/f5-tacacs/1-noc01-on-vyos.png)). **Don't load stage 5 before the server is fixed.** The fix we tested, in `tac_plus-ng.cfg`:
+`itadm01` keeps every right in both cases, and the local account still works with the server stopped ([screenshot](../../tests/evidence/f5-tacacs/1-noc01-on-vyos.png)). **Stage 5 is loaded on the real VyOS-B** with the real key ([screenshot](../../tests/evidence/f5-tacacs/2-vyos-b-stage5.png)), and the local account still logs in while the server is out of reach. The login through the real server is not tested yet. Until the server is fixed, open no SSH to this router. The fix we tested, in `tac_plus-ng.cfg`:
 
 1. Remove `10.255.0.2/32` and `10.255.0.6/32` from `device reseau`: an address may appear only once.
 2. Add a device with the same key and only the routers:
@@ -80,6 +80,8 @@ Set these three cards of the EVE VM to promiscuous mode "Allow All". `sw-b-bridg
 
 2. Send only `portal.csr` to the owner of the CA, and put the `portal.crt` you get back in the same folder.
 3. Copy `portal/index.html` to `/var/www/portal/` and `portal/nginx.conf` to `/etc/nginx/conf.d/portal.conf`, then run `sudo nginx -t && sudo systemctl reload nginx`.
+
+   Done on 30 December with the certificate signed by the campus CA ([screenshot](../../tests/evidence/site-b-portal/1-guest-opens-portal.png)).
 
 ## Check
 

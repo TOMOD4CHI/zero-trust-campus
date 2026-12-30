@@ -1,5 +1,6 @@
-\usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
+% T1 is for pdfLaTeX only: XeTeX and tectonic would print the French quotes wrongly
+\usepackage{iftex}
+\iftutex\else\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}\fi
 \usepackage{lmodern}
 \usepackage[a4paper,margin=2.5cm]{geometry}
 \usepackage{graphicx,booktabs,tabularx,array,caption,tikz,placeins,url}
