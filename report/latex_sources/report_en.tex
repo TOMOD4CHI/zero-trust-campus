@@ -42,7 +42,7 @@ B & Main campus & User networks, IT administrators, public portal\\
 C & Annex & User networks and a real staff laptop\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Four layers are stacked, and Table~\ref{t:couches} shows that only the last one authorises anybody. WireGuard plays the part of the Internet. No campus router runs it: it sits on an outside gateway, so that the simulated campus never touches a real home network. We checked this on the real gateway of site A: five pings from VyOS-A to the home router reached it, its firewall dropped them all and none went out. The site C gateway is also the hub. All traffic between sites therefore goes through it, encrypted by IPsec, and Section~\ref{s:perf} explains what this detour limits.
+Four layers are stacked, and Table~\ref{t:couches} shows that only the last one authorises anybody. WireGuard plays the part of the Internet. No campus router runs it: it sits on an outside gateway, so that the simulated campus never touches a real home network. We checked this on the real gateways of sites A and B: each time, five pings from the router to the home router reached the gateway, its firewall dropped them all and none went out. The site C gateway is also the hub. All traffic between sites therefore goes through it, encrypted by IPsec, and Section~\ref{s:perf} explains what this detour limits.
 
 \begin{tbl}{What each layer does, and what it does not do}{t:couches}
 \begin{tabularx}{\linewidth}{P{2.8cm}P{3.2cm}LP{3.3cm}}\toprule
@@ -128,7 +128,7 @@ Router and switch & TACACS+, logs and time server at site A & TCP 49, UDP 514, U
 Guests & Public portal & TCP 443\\\bottomrule
 \end{tabularx}\end{tbl}
 
-We checked these openings in the lab, with 28 trials made before and after loading the rules: 12 gave the expected result before, 28 after.
+We checked these openings in the lab, with 28 trials made before and after loading the rules: 12 gave the expected result before, 28 after. On 30 December, a real PC placed in the guest VLAN opened \code{https://portal.campus.internal} with a certificate signed by our authority. Its SSH attempts towards the portal, the router and an administrator's PC were dropped and logged by VyOS-B.
 
 \subsection{IPsec between the routers, WireGuard between the homes}\label{s:ipsec}
 
@@ -167,7 +167,7 @@ chain ipsec_only {
 \end{verbatim}
 \end{excerpt}
 
-The router and the other sites exchange only pings and IPsec, and everything else is counted then dropped. At site A, five pings sent by VyOS towards the home router reached the gateway, and none left it.
+The router and the other sites exchange only pings and IPsec, and everything else is counted then dropped. At sites A and B, five pings sent by VyOS towards the home router reached the gateway, and none left it.
 
 \subsection{The switch protects neighbours in the same VLAN}\label{s:switch}
 
@@ -502,6 +502,7 @@ device reseau {
     address = 10.1.60.0/24, 10.1.10.0/24, 10.2.10.0/24, 10.3.10.0/24, ...
     key = "..." }
 profile noc { script { if (service == shell) {
+    if (cmd == "") { set priv-lvl = 15 permit }
     if (cmd =~ /^show (version|vlan|interfaces|ip|mac|clock)( |$)/) permit
     if (cmd =~ /^(ping|traceroute) /) permit
     if (cmd =~ /^(exit|logout|quit)( |$)/) permit
@@ -532,7 +533,7 @@ aaa accounting commands 15 default start-stop group tacacs+
 
 The word \code{local} covers a failure: if the server no longer answers, an emergency account stored on the switch still gives access. One limit remains, because these accounts use only a password, without the second factor required for sensitive applications.
 
-The same server does not give the same protection on a router. VyOS reads only the privilege level returned at login, and then no longer asks the server about each command. Our server gives level 15 to both accounts, as the switch requires. We tried it on an isolated copy of VyOS-B, with a test key (Table~\ref{t:tacvyos}): \code{noc01} became a full administrator there. With level 1 for the routers' addresses only, it keeps nothing but reading. TACACS+ is therefore not yet enabled on the site B router, until the site A server receives this correction.
+The same server does not give the same protection on a router. VyOS reads only the privilege level returned at login, and then no longer asks the server about each command. Our server gives level 15 to both accounts, as the switch requires. We tried it on an isolated copy of VyOS-B, with a test key (Table~\ref{t:tacvyos}): \code{noc01} became a full administrator there. With level 1 for the routers' addresses only, it keeps nothing but reading. The site B router has been set up for the real server since 30 December, but the login has not yet been tried between the two sites. The level still has to be corrected on the server; until then, this router can only be managed from its console, not over SSH.
 
 \begin{tbl}{Rights of \code{noc01} on VyOS by level received, in the lab}{t:tacvyos}
 \begin{tabularx}{\linewidth}{LP{4.2cm}P{4.2cm}}\toprule
@@ -543,7 +544,7 @@ Add an interface & Accepted & Refused\\
 Become \code{root} with \code{sudo} & Accepted & Refused\\\bottomrule
 \end{tabularx}\end{tbl}
 
-With the server stopped, the router's local account still gave access.
+When the server does not answer, the local account still gives access, in the lab and on the real VyOS-B.
 
 Listing~\ref{l:noc} comes from the log server of site A. On 25 December 2026, \code{noc01} displays the list of VLANs, which is allowed, then tries to enter configuration mode and the command is refused.
 
@@ -622,7 +623,7 @@ A log must not become a leak. OPA erases the \code{Authorization} header, the co
 
 A service that is down refuses requests too. For each scenario we therefore look for two proofs: what the user sees, and the reason recorded in a log or on the 403 page. GitHub reruns the tests in Table~\ref{t:auto} on every change.
 
-\begin{tbl}{Automated tests, last run on 27 December 2026}{t:auto}
+\begin{tbl}{Automated tests, last run on 30 December 2026}{t:auto}
 \begin{tabularx}{\linewidth}{Lc}\toprule
 Test & Passed\\\midrule
 OPA rules, with the real rights and address files & 35 of 35\\
@@ -638,7 +639,7 @@ In the combined test only the Keycloak login is replaced, with the test signing 
 
 The scenarios in Table~\ref{t:scenarios} do not all carry the same weight. ``Real'' means a trial on the sites' own equipment, in its final configuration or close to it. ``Lab'' uses the project files on test machines or containers. ``Rule'' means that only the OPA rule was tested, with a chosen clock and chosen data.
 
-\begin{tbl}{Status of the 22 scenarios on 27 December 2026}{t:scenarios}
+\begin{tbl}{Status of the 22 scenarios on 30 December 2026}{t:scenarios}
 \begin{tabularx}{\linewidth}{rLP{4.7cm}l}\toprule
 No. & Scenario & Expected result & Level\\\midrule
 1 & A student opens the LMS & 200 & Real\\
@@ -647,7 +648,7 @@ No. & Scenario & Expected result & Level\\\midrule
 4 & Staff, all conditions met & 200 & Lab\\
 5 & No certificate, or unknown device & 403 \code{device} & Real\\
 6 & Device firewall off & 403 \code{posture} & Lab\\
-7 & Agent stopped for more than 5 minutes & 403 \code{stale} & Rule\\
+7 & Agent stopped for more than 5 minutes & 403 \code{stale} & Real\\
 8 & Firewall switched off during the session & 403 at the next click & Lab\\
 9 & A guest targets the student network & Blocked, logged & Real\\
 10 & Direct access to an application, without Envoy & Blocked & Real\\
@@ -658,16 +659,18 @@ No. & Scenario & Expected result & Level\\\midrule
 15 & Finance from another network, or at night & 403 \code{zone}, \code{hours} & Lab\\
 16 & Same user, same PC, sites B and C & Same decision & Rule\\
 17 & Listening on the link between sites & Encrypted traffic only & Real\\
-18 & IPsec tunnel cut & Nothing passes in clear & Lab\\
+18 & IPsec tunnel cut & Nothing passes in clear & Real\\
 19 & A student reads another's record & 403 \code{ownership} & Real\\
 20 & \code{noc01} tries to configure a device & Denied, logged & Real\\
 21 & A student tries SSH to a router & Blocked, logged & Real\\
 22 & \code{itadm01} changes a configuration & Accepted, logged & Real\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Thirteen scenarios were run in real conditions, seven in the lab and two at rule level. Scenarios 1, 2, 5, 12, 13 and 19 were run in a row on the real server of site A, on 27 December at 21:55. A program started on that server logs in as \code{stu02}, with the certificate of \code{STU-PC-02} and a one-time code. It therefore does not cross the network of another site. The revoked device was denied 1.4 seconds after the revocation, in the middle of a session. For number 22, the TACACS+ log keeps every command typed by \code{itadm01} to protect the switch (Section~\ref{s:switch}).
+Fifteen scenarios were run in real conditions, six in the lab and one at rule level. Scenarios 1, 2, 5, 12, 13 and 19 were run in a row on the real server of site A, on 27 December at 21:55. A program started on that server logs in as \code{stu02}, with the certificate of \code{STU-PC-02} and a one-time code. It therefore does not cross the network of another site. The revoked device was denied 1.4 seconds after the revocation, in the middle of a session. For number 22, the TACACS+ log keeps every command typed by \code{itadm01} to protect the switch (Section~\ref{s:switch}).
 
 The same evening, a member of staff also worked from another site. \code{admin01} used the PC \code{ADMIN-PC-01} at site C, in the staff network, and every request crossed the IPsec tunnel to site A. After the password, Keycloak required a second factor before records opened. With the same user but no certificate, records answered 403 \code{device}, so scenario 5 holds from another site too. Finance answered 403 \code{hours} shortly after 22:00. Rows 3 and 15 stay at ``Lab'' because only half of each was run this way: a login without the code cannot be reached from the browser, and the refusal for a wrong zone was not tried.
+
+On 30 December, two more scenarios were run from site C. For number 7, the agent on the staff PC was stopped at 00:00, and the records page answered 403 \code{stale} at 00:05. For number 18, the tunnel to site A was disabled on VyOS-C: the browser no longer reached the records, and 90 seconds of listening on WireGuard found no packet with a campus address.
 
 For number 21, the site C student PC, a small simulated machine, sends the first packet of an SSH connection to its router, \code{10.3.20.1}. All five attempts time out, and VyOS-C logs the packets dropped by the rule that only allows ping.
 

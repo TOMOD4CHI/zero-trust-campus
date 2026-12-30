@@ -33,6 +33,13 @@ The log server of Site A kept two of these denials. The request number links Env
 | 15 | 21:08:40, `admin01` from `10.3.40.10`, `ADMIN-PC-01`, `finance` | `cb0cdc79-...` | `hours` |
 | 5 | 21:18:31, `admin01` from `10.3.40.10`, no certificate, `records` | `8e7b0e1b-...` | `device` |
 
-Not played yet: the `zone` half of scenario 15, and scenario 7 (agent stopped).
+30 December, same laptop:
+
+| Scenario | Done | Result | Evidence |
+|---|---|---|---|
+| 7 | Agent stopped at 00:00:01, `records` opened again after 5 minutes | 403 `stale` | [scenario_07](evidence/scenario_07/) |
+| 18 | IPsec peer of Site A disabled on VyOS-C, 90 seconds of capture on `wg0` | Page unreachable, 0 packet with a campus address | [scenario_18](evidence/scenario_18/) |
+
+Not played yet: the `zone` half of scenario 15.
 
 Type the whole address, with `https://`. Without it the browser tries port 80, which the firewalls drop, and the page loads forever.
