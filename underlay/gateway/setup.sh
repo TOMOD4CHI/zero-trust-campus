@@ -25,12 +25,12 @@ umask 077
 mkdir -p /etc/wireguard
 [ -s /etc/wireguard/wg0.key ] || wg genkey > /etc/wireguard/wg0.key
 own_key=$(wg pubkey < /etc/wireguard/wg0.key)
-[ "$own_key" != "$hub_key" ] || stop "this is your own public key. Shino sends you the hub's"
+[ "$own_key" != "$hub_key" ] || stop "this is your own public key. Saif sends you the hub's"
 
 sed "s/VYOS_ADDRESS/172.16.$n.2/; s/LAB_CARD/$card/" ztc-gateway.nft > /etc/wireguard/ztc-gateway.nft
 sed "s/SITE_NUMBER/$n/g; s/LAB_CARD/$card/; s|HUB_PUBLIC_KEY|$hub_key|; s/HUB_ADDRESS:PORT/$hub/" wg0.conf.example > /etc/wireguard/wg0.conf
 nft -c -f /etc/wireguard/ztc-gateway.nft || stop "the firewall file has an error"
 
 echo
-echo "Ready, not started. Send Shino this PUBLIC key:  $own_key"
-echo "When Shino has added it:  systemctl enable --now wg-quick@wg0"
+echo "Ready, not started. Send Saif this PUBLIC key:  $own_key"
+echo "When Saif has added it:  systemctl enable --now wg-quick@wg0"

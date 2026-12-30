@@ -51,7 +51,7 @@ class DiskTest(unittest.TestCase):
     def test_plain_partition(self):
         self.assertFalse(agent.on_luks(self.disk("nvme0n1p3")))
 
-    def test_lvm_without_encryption(self):       # Shino's laptop
+    def test_lvm_without_encryption(self):       # Saif's laptop
         self.disk("nvme0n1p3")
         self.assertFalse(agent.on_luks(self.disk("dm-0", "LVM-abc", ["nvme0n1p3"])))
 

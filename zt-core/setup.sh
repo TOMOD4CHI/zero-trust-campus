@@ -21,7 +21,7 @@ sds std_token "$CAMPUS_STD_SECRET"
 sds high_token "$CAMPUS_HIGH_SECRET"
 [ -f secrets/envoy/hmac.yaml ] || sds hmac "$(rnd)"
 if [ ! -f secrets/envoy/server.pem ]; then
-  # CA provisoire. Elle sera remplacee par celle de Shino (tache S2).
+  # CA provisoire. Elle sera remplacee par celle de Saif (tache S2).
   openssl req -x509 -newkey rsa:2048 -nodes -days 60 -subj "/CN=Campus CA provisoire" \
     -keyout secrets/ca.key -out secrets/ca.pem 2>/dev/null
   openssl req -newkey rsa:2048 -nodes -subj "/CN=campus.internal" \
@@ -31,7 +31,7 @@ if [ ! -f secrets/envoy/server.pem ]; then
   openssl x509 -req -in secrets/server.csr -CA secrets/ca.pem -CAkey secrets/ca.key -CAcreateserial \
     -days 60 -extfile secrets/san.txt -out secrets/envoy/server.pem 2>/dev/null
 fi
-# CA des appareils : celle de Shino si elle est la, sinon la CA provisoire
+# CA des appareils : celle de Saif si elle est la, sinon la CA provisoire
 [ -f secrets/envoy/device-ca.pem ] || cp secrets/ca.pem secrets/envoy/device-ca.pem
 chmod 644 keycloak/*.json opa-dev/* envoy/*.yaml; chmod 755 keycloak opa-dev
 [ "${1:-}" = "--secrets-only" ] && exit 0

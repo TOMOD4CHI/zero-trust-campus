@@ -1,6 +1,6 @@
 # Access rules
 
-**Owner:** Shino
+**Owner:** Saif
 
 **Holds:** the OPA rules, their tests, and an end-to-end test with the real Envoy
 

@@ -1,6 +1,6 @@
 # Device posture
 
-**Owner:** Shino
+**Owner:** Saif
 
 **Holds:** the collector, the agent for real PCs, and their tests
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Changes where this gateway (the EVE-NG VM of Site A or B) calls the hub. Run as root. VyOS and IPsec don't change.
-# Usage: bash hub.sh lan ADDRESS     same room: the Wi-Fi or cable address of Shino's laptop
+# Usage: bash hub.sh lan ADDRESS     same room: the Wi-Fi or cable address of Saif's laptop
 #        bash hub.sh home ADDRESS    separate homes: the hub's public IP
 #        bash hub.sh status
 # ADDRESS may end with :PORT, 51820 by default. A public IP is never printed, so the output can go in a screenshot.
@@ -47,8 +47,8 @@ wg set wg0 peer "$(wg show wg0 peers)" endpoint "$ip:$port"
 # WireGuard goes back to the old address by itself if the hub still sends from there: check the address too
 if answers && [ "$(live)" = "$ip:$port" ]; then echo "OK: the hub answers at the new address"; exit; fi
 echo "The hub does not answer at this address. Check, in this order:"
-echo "  1. The address: on Shino's laptop, 'ip -br addr' (lan) or 'curl -4 -s https://ifconfig.me' (home)"
+echo "  1. The address: on Saif's laptop, 'ip -br addr' (lan) or 'curl -4 -s https://ifconfig.me' (home)"
 [ "$mode" = lan ] && echo "  2. The Wi-Fi: many public networks stop PCs from talking to each other. Try a hotspot or a small router" \
-                  || echo "  2. UDP port $port is forwarded to the laptop on Shino's home router"
+                  || echo "  2. UDP port $port is forwarded to the laptop on Saif's home router"
 echo "  3. The hub: on the laptop, 'ip -br addr show wg0' must show $hub"
 exit 1

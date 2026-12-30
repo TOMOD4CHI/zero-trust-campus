@@ -1,4 +1,4 @@
-# pktmon on Frozedy's PC, 26 December 2026. Rx = received, Tx = sent.
+# pktmon on Ayoub's PC, 26 December 2026. Rx = received, Tx = sent.
 # 10.200.0.3 is the simulated teammate, 192.168.1.254 the home router. MAC addresses removed.
 00:34:15.144 Rx WireGuard tunnel     10.200.0.3 > 192.168.1.254: ICMP echo request, id 2062, seq 1, length 64
 00:34:15.144 Tx Realtek network card 10.200.0.3 > 192.168.1.254: ICMP echo request, id 2062, seq 1, length 64

@@ -1,6 +1,6 @@
 # Site B, main campus
 
-**Owner:** Frozedy
+**Owner:** Ayoub
 
 **Holds:** EVE topology and exported device configs, secrets removed
 
@@ -92,7 +92,7 @@ Set these three cards of the EVE VM to promiscuous mode "Allow All". `sw-b-bridg
 3. Give the PCs their addresses: `ip 10.2.20.10/24 10.2.20.1` (student), `ip 10.2.50.10/24 10.2.50.1` (guest), `ip 10.2.40.10/24 10.2.40.1` (staff).
 4. Ping each gateway, then another VLAN. The gateway answers and the other VLAN times out.
 
-The lab file has `accel=tcg` because Frozedy's PC has no nested virtualization: VyOS is emulated and takes more than 6 minutes to boot. It also needed `no_timer_check` in VyOS's boot options. With nested virtualization, change `tcg` to `kvm`.
+The lab file has `accel=tcg` because Ayoub's PC has no nested virtualization: VyOS is emulated and takes more than 6 minutes to boot. It also needed `no_timer_check` in VyOS's boot options. With nested virtualization, change `tcg` to `kvm`.
 
 **Without EVE-NG**, in VirtualBox:
 
