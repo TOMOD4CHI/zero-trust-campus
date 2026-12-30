@@ -24,8 +24,4 @@ cp rapport_fr.pdf report_en.pdf ..
 
 Overleaf works too: upload the content of the folder.
 
-## Remaining parts
-
-None: no `[TODO]` is left in either report. Final version due on 30 December.
-
 Never show a password, a key or a public IP in the text or in a screenshot.
