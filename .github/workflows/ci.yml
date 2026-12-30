@@ -5,19 +5,58 @@ on:
     branches: [main, develop]
 permissions:
   contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # Each step runs even if an earlier one failed, so one run shows every problem.
       - name: Contracts agree
+        if: '!cancelled()'
         run: |
           python3 -m pip install --quiet pyyaml
           python3 scripts/check_contracts.py
+      - name: VyOS configs follow the contracts
+        if: '!cancelled()'
+        run: python3 scripts/check_vyos.py
       - name: No secrets in history
+        if: '!cancelled()'
         run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --redact
       - name: Policy tests
-        if: hashFiles('policies/opa/**/*.rego') != ''
-        run: docker run --rm -v "$PWD/policies/opa:/p" openpolicyagent/opa:latest test /p -v
+        if: '!cancelled()'
+        run: |
+          opa() { docker run --rm -v "$PWD:/r:ro" -w /r openpolicyagent/opa:1.23.3 "$@"; }
+          opa test policies/opa/campus.rego policies/opa/campus_test.rego contracts/access-matrix.yml contracts/addressing-plan.yml -v
+      - name: Posture collector tests
+        if: '!cancelled()'
+        working-directory: posture/collector
+        run: python3 -m unittest
+      - name: Posture agent tests
+        if: '!cancelled()'
+        working-directory: posture/agent
+        run: python3 -m unittest
+      - name: Scripts and Compose files are valid
+        if: '!cancelled()'
+        run: |
+          git ls-files -z '*.sh' | xargs -0 shellcheck -S error
+          export POSTGRES_PASSWORD=x KC_ADMIN_PASSWORD=x CAMPUS_STD_SECRET=x CAMPUS_HIGH_SECRET=x DEMO_PASSWORD=x
+          for d in zt-core apps posture; do (cd $d && docker compose config --quiet) && echo "$d: OK" || exit 1; done
+
+  # Real Envoy, OPA and posture collector, playing the validation scenarios.
+  scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m pip install --quiet pyyaml
+      - name: Access scenarios through Envoy
+        run: policies/opa/integration/run.sh
+      - name: Posture collector with a real OPA
+        if: '!cancelled()'
+        run: posture/test_with_opa.sh

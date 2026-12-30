@@ -1,0 +1,16 @@
+# 5 sites web, un seul programme (campus-app/app.py).
+# Sur la machine "apps" : APPS_BIND=10.1.70.10 dans le fichier .env
+name: campus-apps
+x-app: &app
+  image: python:3.13-alpine
+  restart: unless-stopped
+  user: "65534:65534"
+  read_only: true
+  command: [python, -u, /app.py]
+  volumes: ["./campus-app/app.py:/app.py:ro"]
+services:
+  lms:      {<<: *app, environment: {APP_NAME: LMS},      ports: ["${APPS_BIND:-127.0.0.1}:8001:8000"]}
+  teaching: {<<: *app, environment: {APP_NAME: Teaching}, ports: ["${APPS_BIND:-127.0.0.1}:8002:8000"]}
+  records:  {<<: *app, environment: {APP_NAME: Records},  ports: ["${APPS_BIND:-127.0.0.1}:8003:8000"]}
+  finance:  {<<: *app, environment: {APP_NAME: Finance},  ports: ["${APPS_BIND:-127.0.0.1}:8004:8000"]}
+  netmgmt:  {<<: *app, environment: {APP_NAME: Netmgmt},  ports: ["${APPS_BIND:-127.0.0.1}:8005:8000"]}

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<lab name="Site-C" id="e48cf1e2-1d28-44b7-bb8a-c8f454782659" version="1" scripttimeout="300" lock="0">
+  <topology>
+    <nodes>
+      <node id="1" name="VyOS" type="qemu" template="vyos" image="vyos-2026.11" console="telnet" cpu="1" cpulimit="0" ram="1024" ethernet="2" uuid="25805d12-4a0e-471b-ba6f-70c2502d6f52" qemu_options="-machine type=pc,accel=kvm -serial mon:stdio -nographic -no-user-config -nodefaults -rtc base=utc" qemu_version="2.12.0" qemu_arch="x86_64" qemu_nic="e1000" delay="0" icon="Router-2D-Gen-Grey-S.svg" config="0" left="399" top="207">
+        <interface id="0" name="eth0" type="ethernet" network_id="1"/>
+        <interface id="1" name="eth1" type="ethernet" network_id="2"/>
+      </node>
+      <node id="2" name="sw-c" type="iol" template="iol" image="i86bi_linux_l2-adventerprisek9-15.1a.bin" ethernet="1" nvram="1024" ram="512" serial="0" console="" delay="0" icon="Router-2D-Gen-White-S.svg" config="0" left="330" top="303">
+        <interface id="0" name="e0/0" type="ethernet" network_id="2"/>
+        <interface id="16" name="e0/1" type="ethernet" network_id="3"/>
+        <interface id="32" name="e0/2" type="ethernet" network_id="4"/>
+        <interface id="48" name="e0/3" type="ethernet" network_id="5"/>
+      </node>
+      <node id="3" name="student" type="vpcs" template="vpcs" image="" ethernet="1" delay="0" icon="PC-2D-Desktop-Generic-S.svg" config="0" left="222" top="468">
+        <interface id="0" name="eth0" type="ethernet" network_id="3"/>
+      </node>
+      <node id="4" name="guest" type="vpcs" template="vpcs" image="" ethernet="1" delay="0" icon="PC-2D-Desktop-Generic-S.svg" config="0" left="465" top="462">
+        <interface id="0" name="eth0" type="ethernet" network_id="4"/>
+      </node>
+    </nodes>
+    <networks>
+      <network id="1" type="pnet1" name="Net" left="753" top="99" visibility="1" icon="01-Cloud-Default.svg"/>
+      <network id="2" type="bridge" name="Net-sw-ciface_0" left="390" top="343" visibility="0" icon="lan.png"/>
+      <network id="3" type="bridge" name="Net-VPC3iface_0" left="282" top="508" visibility="0" icon="lan.png"/>
+      <network id="4" type="bridge" name="Net-VPC4iface_0" left="525" top="502" visibility="0" icon="lan.png"/>
+      <network id="5" type="pnet2" name="laptop" left="921" top="195" visibility="1" icon="Cloud-2D-Blue-S.svg"/>
+    </networks>
+  </topology>
+</lab>

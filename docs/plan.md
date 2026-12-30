@@ -17,8 +17,8 @@ The first schedule started on 17 December. This one starts on 22 December and as
 
 ## Decisions needed tonight
 
-1. **WireGuard hub:** who has a public IPv4 address and the best upload? Compare the router's WAN address with `curl ifconfig.me`. Not Shino's home, whose upload is about 2 Mbps.
-2. **Hypervisor:** what do Baha and Frozedy run EVE in, and is nested virtualization on?
+1. **WireGuard hub:** decided on 26 December, Saif. The home has a public IPv4 address. The cost is an upload of about 2 Mbps, shared by all traffic between sites.
+2. **Hypervisor:** what do Baha and Ayoub run EVE in, and is nested virtualization on?
 3. **Images:** everyone needs the same VyOS build. IOL L2 and L3 images are already in the course folder.
 4. **Report language:** French, like the brief?
 
@@ -26,7 +26,7 @@ The first schedule started on 17 December. This one starts on 22 December and as
 
 "Waits for" lists what must be finished first. Everything else can start at once.
 
-### Shino
+### Saif
 
 | ID | Task | Due | Waits for | Done when |
 |---|---|---|---|---|
@@ -38,7 +38,7 @@ The first schedule started on 17 December. This one starts on 22 December and as
 | S5 | TACACS+ server config, two roles | 25 | | A test client logs in as `itadm01` and `noc01` |
 | S6 | Site C and laptop bridge | 27 | F2, F3, B4 | The laptop opens LMS from Site C; home Internet still works |
 | S7 | Scenario scripts, evidence run | 28 | G2 | Every scenario has a result and a log line |
-| S8 | Performance measurements | 29 | G3 | Raw results saved with hardware and network conditions |
+| S8 | Performance measurements. Cost of Envoy and OPA: measured. **Between sites: dropped,** the hub's 2 Mbit/s home upload would be measured, not our architecture | | | Report, section 9.1 |
 
 ### Baha
 
@@ -51,7 +51,7 @@ The first schedule started on 17 December. This one starts on 22 December and as
 | B5 | Step-up login and device certificates at Envoy | 27 | B2, S2 | Finance asks for OTP; OPA receives the device ID |
 | B6 | Log server | 27 | B4 | Envoy, OPA, Keycloak and VyOS lines arrive, without tokens |
 
-### Frozedy
+### Ayoub
 
 | ID | Task | Due | Waits for | Done when |
 |---|---|---|---|---|
@@ -66,13 +66,13 @@ The first schedule started on 17 December. This one starts on 22 December and as
 
 | ID | Chapter | Owner | Draft | Final |
 |---|---|---|---|---|
-| R1 | Introduction, policies, posture, tests, performance | Shino | 28 | 30 |
+| R1 | Introduction, policies, posture, tests, performance, limits | Saif | 28 | 30 |
 | R2 | Identity, Envoy, apps, logs | Baha | 28 | 30 |
-| R3 | Network, IPsec, firewall, TACACS+ | Frozedy | 28 | 30 |
+| R3 | Network, IPsec, firewall, TACACS+ | Ayoub | 28 | 30 |
 
 ## Where we are most exposed
 
-F1 → F3 → G2 is the longest chain, and Frozedy carries all of it. Shino pairs with Frozedy on F1 tonight, and Baha tests F2 on their own PC on the 24th.
+F1 → F3 → G2 is the longest chain, and Ayoub carries all of it. Saif pairs with Ayoub on F1 tonight, and Baha tests F2 on their own PC on the 24th.
 
 ## If we fall behind, cut in this order
 

@@ -1,0 +1,15 @@
+2026-12-25 20:44:54 +0000 10.1.60.2	itadm01	python_tty0	python_device	netadmin	permit	shell	configure terminal
+2026-12-25 20:44:54 +0000 10.1.60.2	noc01	python_tty0	python_device	noc	permit	shell	show vlan brief
+2026-12-25 20:44:54 +0000 10.1.60.2	noc01	python_tty0	python_device	noc	deny	shell	configure terminal
+2026-12-25 20:44:54 +0000 10.1.60.2	noc01	python_tty0	python_device	noc	deny	shell	show running-config
+2026-12-25 20:44:54 +0000 10.1.60.2	noc01	python_tty0	python_device	noc	deny	shell	reload
+2026-12-25 20:44:54 +0000 10.1.60.2	noc01	python_tty0	python_device	noc	permit	shell	show derived-config
+2026-12-25 20:47:45 +0000 10.1.60.2	itadm01	python_tty0	python_device	shell login succeeded
+2026-12-25 20:47:45 +0000 10.1.60.2	noc01	python_tty0	python_device	shell login succeeded
+2026-12-25 20:47:45 +0000 10.1.60.2	noc01	python_tty0	python_device	shell login failed
+2026-12-25 20:47:46 +0000 10.1.60.2	itadm01	python_tty0	python_device	netadmin	permit	shell	configure terminal
+2026-12-25 20:47:46 +0000 10.1.60.2	noc01	python_tty0	python_device	noc	permit	shell	show vlan brief
+2026-12-25 20:47:46 +0000 10.1.60.2	noc01	python_tty0	python_device	noc	deny	shell	configure terminal
+2026-12-25 20:47:46 +0000 10.1.60.2	noc01	python_tty0	python_device	noc	deny	shell	show running-config
+2026-12-25 20:47:46 +0000 10.1.60.2	noc01	python_tty0	python_device	noc	deny	shell	reload
+2026-12-25 20:47:46 +0000 10.1.60.2	noc01	python_tty0	python_device	noc	deny	shell	show derived-config

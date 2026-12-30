@@ -1,0 +1,21 @@
+% T1 is for pdfLaTeX only: XeTeX and tectonic would print the French quotes wrongly
+\usepackage{iftex}
+\iftutex\else\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}\fi
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{graphicx,booktabs,tabularx,array,caption,tikz,placeins,url}
+\usetikzlibrary{arrows.meta,positioning,fit,babel}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,skip=6pt}
+\setcounter{secnumdepth}{2}\setcounter{tocdepth}{2}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\todo}[1]{[TODO: #1]}
+\newenvironment{tbl}[2]{\begin{table}[htbp]\centering\small\caption{#1}\label{#2}}{\end{table}}
+\emergencystretch=2em
+\widowpenalty=10000 \clubpenalty=10000
+\renewcommand{\topfraction}{.9}\renewcommand{\bottomfraction}{.7}
+\renewcommand{\textfraction}{.08}\renewcommand{\floatpagefraction}{.75}
+\DeclareCaptionType[within=none,placement=htbp]{excerpt}[Listing]
+\makeatletter\def\verbatim@font{\ttfamily\footnotesize}\makeatother

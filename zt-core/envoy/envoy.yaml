@@ -1,0 +1,501 @@
+# Porte d'entree Zero Trust. Ordre des filtres : oauth2 -> jwt_authn -> ext_authz (OPA) -> router.
+# Trois groupes : auth (Keycloak), campus-std (lms, teaching), campus-high (records, finance, netmgmt).
+node:
+  id: envoy-site-a
+  cluster: zt-core
+static_resources:
+  listeners:
+  - name: https
+    address:
+      socket_address:
+        address: 0.0.0.0
+        port_value: 443
+    listener_filters:
+    - name: envoy.filters.listener.tls_inspector
+      typed_config:
+        '@type': type.googleapis.com/envoy.extensions.filters.listener.tls_inspector.v3.TlsInspector
+    filter_chains:
+    - filter_chain_match:
+        server_names:
+        - auth.campus.internal
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          '@type': type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+          common_tls_context:
+            alpn_protocols:
+            - http/1.1
+            tls_params:
+              tls_minimum_protocol_version: TLSv1_2
+            tls_certificates:
+            - certificate_chain:
+                filename: /etc/campus/server.pem
+              private_key:
+                filename: /etc/campus/server.key
+      filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          '@type': type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: auth
+          use_remote_address: true
+          normalize_path: true
+          merge_slashes: true
+          path_with_escaped_slashes_action: REJECT_REQUEST
+          access_log:
+          - name: envoy.access_loggers.stdout
+            typed_config:
+              '@type': type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog
+              log_format:
+                json_format:
+                  time: '%START_TIME%'
+                  request_id: '%REQ(X-REQUEST-ID)%'
+                  client_ip: '%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%'
+                  method: '%REQ(:METHOD)%'
+                  host: '%REQ(:AUTHORITY)%'
+                  path: '%PATH(NQ)%'
+                  status: '%RESPONSE_CODE%'
+                  detail: '%RESPONSE_CODE_DETAILS%'
+                  user: '%REQ(X-CAMPUS-USER)%'
+                  device: '%DOWNSTREAM_PEER_URI_SAN%'
+                  ms: '%DURATION%'
+          route_config:
+            virtual_hosts:
+            - name: auth
+              domains:
+              - auth.campus.internal
+              - auth.campus.internal:443
+              routes:
+              - match:
+                  path_separated_prefix: /admin
+                direct_response:
+                  status: 403
+                  body:
+                    inline_string: 'Admin Keycloak : tunnel SSH seulement'
+              - match:
+                  path_separated_prefix: /realms/master
+                direct_response:
+                  status: 403
+                  body:
+                    inline_string: 'Admin Keycloak : tunnel SSH seulement'
+              - match:
+                  path_separated_prefix: /metrics
+                direct_response:
+                  status: 403
+                  body:
+                    inline_string: 'Admin Keycloak : tunnel SSH seulement'
+              - match:
+                  path_separated_prefix: /health
+                direct_response:
+                  status: 403
+                  body:
+                    inline_string: 'Admin Keycloak : tunnel SSH seulement'
+              - match:
+                  prefix: /
+                route:
+                  cluster: keycloak
+          http_filters:
+          - name: envoy.filters.http.router
+            typed_config:
+              '@type': type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+    - filter_chain_match:
+        server_names:
+        - lms.campus.internal
+        - teaching.campus.internal
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          '@type': type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+          require_client_certificate: false   # sans certificat : c'est OPA qui decide
+          common_tls_context:
+            validation_context: {trusted_ca: {filename: /etc/campus/device-ca.pem}}   # CA des appareils
+            alpn_protocols:
+            - http/1.1
+            tls_params:
+              tls_minimum_protocol_version: TLSv1_2
+            tls_certificates:
+            - certificate_chain:
+                filename: /etc/campus/server.pem
+              private_key:
+                filename: /etc/campus/server.key
+      filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          '@type': type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: campus-std
+          use_remote_address: true
+          normalize_path: true
+          merge_slashes: true
+          path_with_escaped_slashes_action: REJECT_REQUEST
+          access_log:
+          - name: envoy.access_loggers.stdout
+            typed_config:
+              '@type': type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog
+              log_format:
+                json_format:
+                  time: '%START_TIME%'
+                  request_id: '%REQ(X-REQUEST-ID)%'
+                  client_ip: '%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%'
+                  method: '%REQ(:METHOD)%'
+                  host: '%REQ(:AUTHORITY)%'
+                  path: '%PATH(NQ)%'
+                  status: '%RESPONSE_CODE%'
+                  detail: '%RESPONSE_CODE_DETAILS%'
+                  user: '%REQ(X-CAMPUS-USER)%'
+                  device: '%DOWNSTREAM_PEER_URI_SAN%'
+                  ms: '%DURATION%'
+          route_config:
+            virtual_hosts:
+            - name: lms
+              domains:
+              - lms.campus.internal
+              - lms.campus.internal:443
+              request_headers_to_remove:
+              - authorization
+              - cookie
+              routes:
+              - match:
+                  prefix: /
+                route:
+                  cluster: lms
+            - name: teaching
+              domains:
+              - teaching.campus.internal
+              - teaching.campus.internal:443
+              request_headers_to_remove:
+              - authorization
+              - cookie
+              routes:
+              - match:
+                  prefix: /
+                route:
+                  cluster: teaching
+          http_filters:
+          - name: envoy.filters.http.oauth2
+            typed_config:
+              '@type': type.googleapis.com/envoy.extensions.filters.http.oauth2.v3.OAuth2
+              config:
+                token_endpoint:
+                  cluster: keycloak
+                  uri: http://10.77.0.10:8080/realms/campus/protocol/openid-connect/token
+                  timeout: 5s
+                authorization_endpoint: https://auth.campus.internal/realms/campus/protocol/openid-connect/auth
+                end_session_endpoint: https://auth.campus.internal/realms/campus/protocol/openid-connect/logout
+                redirect_uri: https://%REQ(:authority)%/callback
+                redirect_path_matcher:
+                  path:
+                    exact: /callback
+                signout_path:
+                  path:
+                    exact: /signout
+                forward_bearer_token: true
+                use_refresh_token: true
+                auth_scopes:
+                - openid
+                credentials:
+                  client_id: campus-std
+                  token_secret:
+                    name: std_token
+                    sds_config:
+                      path_config_source:
+                        path: /etc/campus/std_token.yaml
+                  hmac_secret:
+                    name: hmac
+                    sds_config:
+                      path_config_source:
+                        path: /etc/campus/hmac.yaml
+          - name: envoy.filters.http.jwt_authn
+            typed_config:
+              '@type': type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication
+              providers:
+                keycloak:
+                  issuer: https://auth.campus.internal/realms/campus
+                  audiences:
+                  - campus-std
+                  forward: true
+                  from_headers:
+                  - name: Authorization
+                    value_prefix: 'Bearer '
+                  claim_to_headers:
+                  - header_name: x-campus-user
+                    claim_name: preferred_username
+                  remote_jwks:
+                    http_uri:
+                      uri: http://10.77.0.10:8080/realms/campus/protocol/openid-connect/certs
+                      cluster: keycloak
+                      timeout: 5s
+                    cache_duration: 300s
+              rules:
+              - match:
+                  prefix: /
+                requires:
+                  provider_name: keycloak
+          - name: envoy.filters.http.ext_authz
+            typed_config:
+              '@type': type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz
+              transport_api_version: V3
+              failure_mode_allow: false
+              include_peer_certificate: true
+              status_on_error:
+                code: Forbidden
+              grpc_service:
+                envoy_grpc:
+                  cluster_name: opa
+                timeout: 1s
+          - name: envoy.filters.http.router
+            typed_config:
+              '@type': type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+    - filter_chain_match:
+        server_names:
+        - records.campus.internal
+        - finance.campus.internal
+        - netmgmt.campus.internal
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          '@type': type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.DownstreamTlsContext
+          require_client_certificate: false   # sans certificat : c'est OPA qui decide
+          common_tls_context:
+            validation_context: {trusted_ca: {filename: /etc/campus/device-ca.pem}}   # CA des appareils
+            alpn_protocols:
+            - http/1.1
+            tls_params:
+              tls_minimum_protocol_version: TLSv1_2
+            tls_certificates:
+            - certificate_chain:
+                filename: /etc/campus/server.pem
+              private_key:
+                filename: /etc/campus/server.key
+      filters:
+      - name: envoy.filters.network.http_connection_manager
+        typed_config:
+          '@type': type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+          stat_prefix: campus-high
+          use_remote_address: true
+          normalize_path: true
+          merge_slashes: true
+          path_with_escaped_slashes_action: REJECT_REQUEST
+          access_log:
+          - name: envoy.access_loggers.stdout
+            typed_config:
+              '@type': type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog
+              log_format:
+                json_format:
+                  time: '%START_TIME%'
+                  request_id: '%REQ(X-REQUEST-ID)%'
+                  client_ip: '%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%'
+                  method: '%REQ(:METHOD)%'
+                  host: '%REQ(:AUTHORITY)%'
+                  path: '%PATH(NQ)%'
+                  status: '%RESPONSE_CODE%'
+                  detail: '%RESPONSE_CODE_DETAILS%'
+                  user: '%REQ(X-CAMPUS-USER)%'
+                  device: '%DOWNSTREAM_PEER_URI_SAN%'
+                  ms: '%DURATION%'
+          route_config:
+            virtual_hosts:
+            - name: records
+              domains:
+              - records.campus.internal
+              - records.campus.internal:443
+              request_headers_to_remove:
+              - authorization
+              - cookie
+              routes:
+              - match:
+                  prefix: /
+                route:
+                  cluster: records
+            - name: finance
+              domains:
+              - finance.campus.internal
+              - finance.campus.internal:443
+              request_headers_to_remove:
+              - authorization
+              - cookie
+              routes:
+              - match:
+                  prefix: /
+                route:
+                  cluster: finance
+            - name: netmgmt
+              domains:
+              - netmgmt.campus.internal
+              - netmgmt.campus.internal:443
+              request_headers_to_remove:
+              - authorization
+              - cookie
+              routes:
+              - match:
+                  prefix: /
+                route:
+                  cluster: netmgmt
+          http_filters:
+          - name: envoy.filters.http.oauth2
+            typed_config:
+              '@type': type.googleapis.com/envoy.extensions.filters.http.oauth2.v3.OAuth2
+              config:
+                token_endpoint:
+                  cluster: keycloak
+                  uri: http://10.77.0.10:8080/realms/campus/protocol/openid-connect/token
+                  timeout: 5s
+                authorization_endpoint: https://auth.campus.internal/realms/campus/protocol/openid-connect/auth
+                end_session_endpoint: https://auth.campus.internal/realms/campus/protocol/openid-connect/logout
+                redirect_uri: https://%REQ(:authority)%/callback
+                redirect_path_matcher:
+                  path:
+                    exact: /callback
+                signout_path:
+                  path:
+                    exact: /signout
+                forward_bearer_token: true
+                use_refresh_token: true
+                auth_scopes:
+                - openid
+                credentials:
+                  client_id: campus-high
+                  token_secret:
+                    name: high_token
+                    sds_config:
+                      path_config_source:
+                        path: /etc/campus/high_token.yaml
+                  hmac_secret:
+                    name: hmac
+                    sds_config:
+                      path_config_source:
+                        path: /etc/campus/hmac.yaml
+          - name: envoy.filters.http.jwt_authn
+            typed_config:
+              '@type': type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication
+              providers:
+                keycloak:
+                  issuer: https://auth.campus.internal/realms/campus
+                  audiences:
+                  - campus-high
+                  forward: true
+                  from_headers:
+                  - name: Authorization
+                    value_prefix: 'Bearer '
+                  claim_to_headers:
+                  - header_name: x-campus-user
+                    claim_name: preferred_username
+                  remote_jwks:
+                    http_uri:
+                      uri: http://10.77.0.10:8080/realms/campus/protocol/openid-connect/certs
+                      cluster: keycloak
+                      timeout: 5s
+                    cache_duration: 300s
+              rules:
+              - match:
+                  prefix: /
+                requires:
+                  provider_name: keycloak
+          - name: envoy.filters.http.ext_authz
+            typed_config:
+              '@type': type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz
+              transport_api_version: V3
+              failure_mode_allow: false
+              include_peer_certificate: true
+              status_on_error:
+                code: Forbidden
+              grpc_service:
+                envoy_grpc:
+                  cluster_name: opa
+                timeout: 1s
+          - name: envoy.filters.http.router
+            typed_config:
+              '@type': type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+  - name: keycloak
+    type: STATIC
+    connect_timeout: 2s
+    load_assignment:
+      cluster_name: keycloak
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: 10.77.0.10
+                port_value: 8080
+  - name: opa
+    type: STATIC
+    connect_timeout: 2s
+    load_assignment:
+      cluster_name: opa
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: 10.78.0.20
+                port_value: 9191
+    typed_extension_protocol_options:
+      envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+        '@type': type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+        explicit_http_config:
+          http2_protocol_options: {}
+  - name: lms
+    type: STATIC
+    connect_timeout: 2s
+    load_assignment:
+      cluster_name: lms
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: 10.1.70.10
+                port_value: 8001
+  - name: teaching
+    type: STATIC
+    connect_timeout: 2s
+    load_assignment:
+      cluster_name: teaching
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: 10.1.70.10
+                port_value: 8002
+  - name: records
+    type: STATIC
+    connect_timeout: 2s
+    load_assignment:
+      cluster_name: records
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: 10.1.70.10
+                port_value: 8003
+  - name: finance
+    type: STATIC
+    connect_timeout: 2s
+    load_assignment:
+      cluster_name: finance
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: 10.1.70.10
+                port_value: 8004
+  - name: netmgmt
+    type: STATIC
+    connect_timeout: 2s
+    load_assignment:
+      cluster_name: netmgmt
+      endpoints:
+      - lb_endpoints:
+        - endpoint:
+            address:
+              socket_address:
+                address: 10.1.70.10
+                port_value: 8005
+admin:
+  address:
+    socket_address:
+      address: 127.0.0.1
+      port_value: 9901

@@ -1,15 +1,31 @@
 # Report
 
-**Owner:** Everyone, edited by Shino
+**Owner:** Everyone, edited by Saif
 
 **Holds:** Report source and figures
 
 **Tasks:** R1 to R3 in [the plan](../docs/plan.md)
 
-## Deploy
+| File | Content |
+|---|---|
+| `rapport_fr.pdf` | The report, in French |
+| `report_en.pdf` | The same report, in English |
+| `latex_sources/` | Their source: one `.tex` per language, with the shared preamble, figures and references |
+| `site-a/` | Baha's first report on Site A, from 25 December. Older than the current router, rules and posture |
 
-To be written with the first working version.
+## Edit and build
 
-## Check
+Change **both** languages, `rapport_fr.tex` and `report_en.tex`, then from `report/latex_sources/`:
 
-To be written with the first working version.
+```
+latexmk -pdf rapport_fr.tex report_en.tex
+cp rapport_fr.pdf report_en.pdf ..
+```
+
+Overleaf works too: upload the content of the folder.
+
+## Remaining parts
+
+None: no `[TODO]` is left in either report. Final version due on 30 December.
+
+Never show a password, a key or a public IP in the text or in a screenshot.

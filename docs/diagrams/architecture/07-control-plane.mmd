@@ -1,0 +1,12 @@
+flowchart LR
+  CA["Lab CA<br/>gives facts: which device"] -->|"device certificate"| U["User and device"]
+  U -->|"HTTPS + certificate"| E["Envoy<br/>ENFORCES"]
+  E <-->|"login, signed token"| K["Keycloak<br/>gives facts: user, role, login level"]
+  E <-->|"allowed? yes or no + reason"| O["OPA<br/>DECIDES"]
+  E -->|"only if allowed"| A["Protected app"]
+  C["Posture collector<br/>gives facts: device health, owner"] -->|"device records"| O
+  U -->|"health report"| C
+  classDef pep fill:#dcefea,stroke:#1b7268,color:#0f1b2d,stroke-width:3px
+  classDef pe fill:#fff0d6,stroke:#a86a12,color:#3b2606,stroke-width:3px
+  class E pep
+  class O pe

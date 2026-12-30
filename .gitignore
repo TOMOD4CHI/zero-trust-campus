@@ -7,6 +7,7 @@
 wg*.conf
 secrets/
 pki/out/
+posture/registry/
 # licensed or heavy images
 *.bin
 *.qcow2
@@ -19,3 +20,8 @@ iourc
 __pycache__/
 .venv/
 .pytest_cache/
+# fichiers produits par LaTeX
+*.aux
+*.fdb_latexmk
+*.fls
+report/*.log

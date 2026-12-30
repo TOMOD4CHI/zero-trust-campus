@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<lab name="Site-B" version="1" scripttimeout="300" lock="0">
+  <topology>
+    <nodes>
+      <node id="1" name="VyOS" type="qemu" template="vyos" image="vyos-2026.11" console="telnet" cpu="1" cpulimit="0" ram="1024" ethernet="2" uuid="7c1f0b52-52c4-4c0e-9d0b-2b6f1a2e6b02" qemu_options="-machine type=pc,accel=tcg -serial mon:stdio -nographic -no-user-config -nodefaults -rtc base=utc" qemu_version="8.2.1" qemu_arch="x86_64" qemu_nic="e1000" delay="0" icon="Router-2D-Gen-Grey-S.svg" config="0" left="399" top="160">
+        <interface id="0" name="eth0" type="ethernet" network_id="1"/>
+        <interface id="1" name="eth1" type="ethernet" network_id="2"/>
+      </node>
+      <node id="2" name="student" type="vpcs" template="vpcs" image="" ethernet="1" delay="0" icon="PC-2D-Desktop-Generic-S.svg" config="0" left="200" top="468">
+        <interface id="0" name="eth0" type="ethernet" network_id="2"/>
+      </node>
+      <node id="3" name="guest" type="vpcs" template="vpcs" image="" ethernet="1" delay="0" icon="PC-2D-Desktop-Generic-S.svg" config="0" left="399" top="468">
+        <interface id="0" name="eth0" type="ethernet" network_id="2"/>
+      </node>
+      <node id="4" name="staff" type="vpcs" template="vpcs" image="" ethernet="1" delay="0" icon="PC-2D-Desktop-Generic-S.svg" config="0" left="598" top="468">
+        <interface id="0" name="eth0" type="ethernet" network_id="2"/>
+      </node>
+    </nodes>
+    <networks>
+      <network id="1" type="pnet1" name="Net" left="640" top="80" visibility="1" icon="01-Cloud-Default.svg"/>
+      <network id="2" type="bridge" name="sw-b" left="399" top="320" visibility="1" icon="Switch-2D-L2-Generic-S.svg"/>
+    </networks>
+  </topology>
+</lab>

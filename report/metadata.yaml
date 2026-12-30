@@ -1,0 +1,22 @@
+title: "Architecture Zero Trust pour un campus universitaire"
+subtitle: "Conception, réalisation et validation"
+date: "Décembre 2026"
+lang: fr
+documentclass: article
+papersize: a4
+fontsize: 11pt
+geometry: margin=2.3cm
+mainfont: Lato
+monofont: DejaVu Sans Mono
+monofontoptions: Scale=0.8
+colorlinks: true
+linkcolor: "[HTML]{1F4E5F}"
+toc: true
+toc-depth: 2
+numbersections: true
+header-includes: |
+  \usepackage{float}\floatplacement{figure}{H}
+  \renewcommand{\arraystretch}{1.25}
+  \usepackage{etoolbox}\AtBeginEnvironment{longtable}{\small}
+  \setlength{\emergencystretch}{3em}
+  \usepackage{needspace}\preto\subsection{\needspace{9\baselineskip}}\preto\subsubsection{\needspace{7\baselineskip}}

@@ -1,0 +1,13 @@
+27 December 2026, same test machine as keycloak-login/13-cases.txt. stu02 asks for the LMS page every second.
+
+token age when disabled | access lost after | total
+ 4 s                    | 175 s             | 179 s
+63 s                    | 118 s             | 181 s
+122 s                   |  57 s             | 179 s
+
+Envoy answers 302 to the login page. Keycloak's log: REFRESH_TOKEN_ERROR, reason="User disabled",
+then LOGIN_ERROR, error="user_disabled", with the right password.
+
+tests/scenario-11.sh, one page every 5 s: access lost after 169 s, account enabled again at the end.
+
+Real zt-core, same day, 20:18: access lost after 170 s, 31 pages opened before. See real-zt-core.png (UTC time).

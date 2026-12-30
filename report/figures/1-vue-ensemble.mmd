@@ -1,0 +1,22 @@
+flowchart TB
+  H["Hub WireGuard, et passerelle du site C<br/>PC portable, hors du campus"]
+  GB["Passerelle du site B<br/>VM EVE-NG, hors du campus"]
+  GA["Passerelle du site A<br/>VM EVE-NG, hors du campus"]
+  H == "WireGuard, par Internet" === GB
+  H == "WireGuard, par Internet" === GA
+  subgraph B["SITE B, campus principal"]
+    RB["VyOS-B<br/>routeur, pare-feu, IPsec"] --- UB["Étudiants, enseignants, personnel,<br/>invités, administrateurs IT"]
+    RB --- DM["DMZ :<br/>portail public"]
+  end
+  subgraph C["SITE C, annexe"]
+    RC["VyOS-C<br/>routeur, pare-feu, IPsec"] --- UC["Étudiants, enseignants,<br/>invités"]
+    RC --- LC["PC réel<br/>du personnel"]
+  end
+  subgraph A["SITE A, centre de données"]
+    RA["VyOS-A<br/>routeur, pare-feu, IPsec"] --- ZT["Cœur Zero Trust<br/>Keycloak, Envoy, OPA,<br/>posture, TACACS+, DNS"]
+    RA --- AP["5 applications<br/>protégées"]
+    RA --- LO["Serveur de<br/>journaux"]
+  end
+  GB --- B
+  H --- C
+  GA --- A

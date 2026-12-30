@@ -1,0 +1,36 @@
+# Installed by campus.sh. Follow it with: journalctl -fu campus-agent
+[Unit]
+Description=Campus posture agent
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/python3 -u /opt/campus-agent/agent.py
+Environment=STORAGE=/mnt/campus SERVER=posture.campus.internal
+# While the encrypted storage is locked the key cannot be read: no start, a new try every 30 s
+LoadCredential=device.crt:/mnt/campus/device/device.crt
+LoadCredential=device.key:/mnt/campus/device/device.key
+LoadCredential=ca.crt:/mnt/campus/device/ca.crt
+Restart=always
+RestartSec=30
+
+# An account with no rights, which sees neither the homes nor the disks.
+# Not DynamicUser: on a small system the message bus refuses such users, and systemctl gets no answer.
+User=campus-agent
+NoNewPrivileges=yes
+PrivateTmp=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

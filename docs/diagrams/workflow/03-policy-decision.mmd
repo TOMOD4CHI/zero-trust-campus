@@ -1,0 +1,11 @@
+flowchart TB
+  A["1. Is the role allowed for this resource?"] -->|Yes| B["2. Is the login level high enough?"]
+  B -->|Yes| C["3. Is the device registered,<br/>and not revoked or flagged?"]
+  C -->|Yes| D["4. If a compliant device is required:<br/>owned by this user, healthy,<br/>report under 5 minutes old?"]
+  D -->|"Yes, or not required"| G["5. Are zone, hours and record owner OK?"]
+  G -->|Yes| OK(["Allow, logged"])
+  A & B & C & D & G -->|No| NO(["403, reason logged"])
+  classDef yes fill:#dcefea,stroke:#1b7268,color:#0f1b2d
+  classDef no fill:#fde7e0,stroke:#b5472a,color:#3b1408
+  class OK yes
+  class NO no

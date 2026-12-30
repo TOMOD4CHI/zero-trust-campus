@@ -1,0 +1,10 @@
+# VyOS-B, stage 5: administrators log in with TACACS+, 10.1.60.30 on zt-core. Written for VyOS Stream 2026.11.
+# Matches the real server of Site A: address, port, and a source it accepts (10.2.10.0/24). Loaded on VyOS-B on 30 December.
+# While the server gives noc01 level 15, VyOS makes noc01 a full administrator: open no SSH to this router before the fix in README.md.
+# Load stages 1 to 4 first. Replace CHANGE_ME_TACACS, then paste after typing "configure". Then: compare, commit, save.
+# Never commit the file with the real key in it.
+# Keep the local account "vyos": it is the way in when the server or the tunnel is down.
+set system login tacacs server 10.1.60.30 key 'CHANGE_ME_TACACS'
+set system login tacacs server 10.1.60.30 port '49'
+set system login tacacs timeout '3'
+set system login tacacs source-address '10.2.10.1'

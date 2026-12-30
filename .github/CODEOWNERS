@@ -1,15 +1,17 @@
-# Replace BAHA_GITHUB and FROZEDY_GITHUB with their real GitHub usernames.
-/contracts/      @TOMOD4CHI @BAHA_GITHUB @FROZEDY_GITHUB
+# GitHub asks these people to review. The last matching line wins.
+/.github/        @TOMOD4CHI
+/scripts/        @TOMOD4CHI
+/contracts/      @TOMOD4CHI @bahahmida @Frozedy
 /docs/           @TOMOD4CHI
 /policies/       @TOMOD4CHI
 /posture/        @TOMOD4CHI
 /pki/            @TOMOD4CHI
 /tests/          @TOMOD4CHI
 /sites/site-c/   @TOMOD4CHI
-/zt-core/        @BAHA_GITHUB
+/zt-core/        @bahahmida
 /zt-core/tacacs/ @TOMOD4CHI
-/apps/           @BAHA_GITHUB
-/monitoring/     @BAHA_GITHUB
-/sites/site-a/   @BAHA_GITHUB
-/sites/site-b/   @FROZEDY_GITHUB
-/underlay/       @FROZEDY_GITHUB
+/apps/           @bahahmida
+/monitoring/     @bahahmida
+/sites/site-a/   @bahahmida
+/sites/site-b/   @Frozedy
+/underlay/       @Frozedy

@@ -1,0 +1,34 @@
+! sw-c, protections. Load sw-c.txt first. Tested on our IOL image on 27 December: see docs/switch-security.md.
+! Paste one part at a time, after "enable" and "configure terminal". Save only when the PCs still work.
+
+! --- Part 1. VLAN hardening
+! Frames without a tag on the trunk fall into an empty VLAN. No port negotiates a trunk.
+vlan 999
+ name UNUSED
+ exit
+interface e0/0
+ switchport trunk native vlan 999
+ switchport nonegotiate
+interface range e0/1 - 3
+ switchport nonegotiate
+ exit
+
+! --- Part 2. Port security: one card per port, the first one seen
+! First check that "show mac address-table" gives ONE address on each of e0/1, e0/2 and e0/3.
+interface range e0/1 - 3
+ switchport port-security maximum 1
+ switchport port-security mac-address sticky
+ switchport port-security violation restrict
+ switchport port-security
+ exit
+
+! --- Part 3. DHCP snooping: nobody but the router's side may answer as a DHCP server
+interface e0/0
+ ip dhcp snooping trust
+ exit
+ip dhcp snooping vlan 10,20,30,40,50
+ip dhcp snooping
+
+end
+
+! No login block-for: this switch has no address and no SSH, so nobody can guess a password from the network.

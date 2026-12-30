@@ -1,0 +1,18 @@
+# pktmon on Ayoub's PC, 26 December 2026. Rx = received, Tx = sent.
+# 10.200.0.3 is the simulated teammate, 192.168.1.254 the home router. MAC addresses removed.
+00:34:15.144 Rx WireGuard tunnel     10.200.0.3 > 192.168.1.254: ICMP echo request, id 2062, seq 1, length 64
+00:34:15.144 Tx Realtek network card 10.200.0.3 > 192.168.1.254: ICMP echo request, id 2062, seq 1, length 64
+00:34:16.146 Rx WireGuard tunnel     10.200.0.3 > 192.168.1.254: ICMP echo request, id 2062, seq 2, length 64
+00:34:16.146 Tx Realtek network card 10.200.0.3 > 192.168.1.254: ICMP echo request, id 2062, seq 2, length 64
+00:34:17.172 Rx WireGuard tunnel     10.200.0.3 > 192.168.1.254: ICMP echo request, id 2062, seq 3, length 64
+00:34:17.172 Tx Realtek network card 10.200.0.3 > 192.168.1.254: ICMP echo request, id 2062, seq 3, length 64
+00:34:38.525 Tx Realtek network card 192.168.1.73 > 192.168.1.254: ICMP echo request, id 1, seq 1, length 40
+00:34:38.526 Rx Realtek network card 192.168.1.254 > 192.168.1.73: ICMP echo reply, id 1, seq 1, length 40
+00:34:39.527 Tx Realtek network card 192.168.1.73 > 192.168.1.254: ICMP echo request, id 1, seq 2, length 40
+00:34:39.528 Rx Realtek network card 192.168.1.254 > 192.168.1.73: ICMP echo reply, id 1, seq 2, length 40
+00:34:50.669 Rx WireGuard tunnel     10.200.0.3 > 192.168.1.254: ICMP echo request, id 2175, seq 1, length 64
+00:34:50.669 Tx Realtek network card 10.200.0.3 > 192.168.1.254: ICMP echo request, id 2175, seq 1, length 64
+00:34:51.730 Rx WireGuard tunnel     10.200.0.3 > 192.168.1.254: ICMP echo request, id 2175, seq 2, length 64
+00:34:51.730 Tx Realtek network card 10.200.0.3 > 192.168.1.254: ICMP echo request, id 2175, seq 2, length 64
+00:34:52.753 Rx WireGuard tunnel     10.200.0.3 > 192.168.1.254: ICMP echo request, id 2175, seq 3, length 64
+00:34:52.754 Tx Realtek network card 10.200.0.3 > 192.168.1.254: ICMP echo request, id 2175, seq 3, length 64

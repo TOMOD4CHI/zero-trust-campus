@@ -1,0 +1,8 @@
+flowchart TB
+  Q(["Une requête arrive : OPA vérifie tout"]) --> R["Rôle<br/>autorisé pour cette application ?"]
+  R --> N["Niveau de connexion<br/>mot de passe, ou mot de passe + code ?"]
+  N --> T["Terminal<br/>enregistré, ni révoqué ni signalé ?"]
+  T --> S["Si l'application est sensible<br/>terminal de cet utilisateur, sain,<br/>rapport de moins de 5 minutes ?"]
+  S --> C["Contexte<br/>zone, heure, propriétaire du dossier ?"]
+  C -->|"tout est prouvé"| OK(["Accès accordé, journalisé"])
+  C -->|"un seul échec suffit"| KO(["403 avec toutes les raisons, journalisé"])

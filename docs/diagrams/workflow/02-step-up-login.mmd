@@ -1,0 +1,12 @@
+flowchart TB
+  S(["User opens an app"]) --> Q1{"Which app?"}
+  Q1 -->|"LMS, teaching"| L1{"Already logged in?"}
+  Q1 -->|"records, finance,<br/>network management"| L2{"Already logged in<br/>with OTP?"}
+  L1 -->|No| P1["Ask for password"] --> T1["Token: level 1, silver"]
+  L1 -->|Yes| T1
+  L2 -->|"Not logged in"| P2["Ask for password"] --> OTP["Ask for OTP"]
+  L2 -->|"Password only"| OTP
+  L2 -->|Yes| T2["Token: level 2, gold"]
+  OTP --> T2
+  T1 --> O["OPA checks the level again,<br/>with role, device and context"]
+  T2 --> O

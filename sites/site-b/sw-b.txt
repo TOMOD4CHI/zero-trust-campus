@@ -1,0 +1,34 @@
+! sw-b, Cisco IOL L2 switch. Paste after "enable" and "configure terminal".
+! e0/0 = trunk to VyOS eth1, e0/1 = student PC, e0/2 = guest PC, e0/3 = staff PC
+hostname sw-b
+no ip domain-lookup
+vlan 10
+ name MGMT
+vlan 15
+ name ITADMIN
+vlan 20
+ name STUDENTS
+vlan 30
+ name FACULTY
+vlan 40
+ name ADMIN
+vlan 50
+ name GUESTS
+vlan 80
+ name DMZ
+exit
+interface e0/0
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk allowed vlan 10,15,20,30,40,50,80
+interface e0/1
+ switchport mode access
+ switchport access vlan 20
+interface e0/2
+ switchport mode access
+ switchport access vlan 50
+interface e0/3
+ switchport mode access
+ switchport access vlan 40
+end
+write memory
