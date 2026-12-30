@@ -1,6 +1,6 @@
 # Validation
 
-**Owner:** Shino
+**Owner:** Saif
 
 **Holds:** Scenario scripts, measurements and evidence
 

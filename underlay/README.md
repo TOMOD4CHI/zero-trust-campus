@@ -1,6 +1,6 @@
 # Underlay
 
-**Owner:** Frozedy
+**Owner:** Ayoub
 
 **Holds:** the WireGuard gateways, the hub, and their firewalls
 
@@ -11,7 +11,7 @@
 WireGuard plays the Internet between our homes. It runs on a **gateway** outside the campus, never on a campus router: VyOS has no card on a real network. Windows forwards nothing.
 
 ```
-VyOS ── isolated network ── gateway ── NAT ── Internet ── hub (Shino's laptop) ── the other sites
+VyOS ── isolated network ── gateway ── NAT ── Internet ── hub (Saif's laptop) ── the other sites
 172.16.x.2              172.16.x.1 │ 10.200.0.x
 ```
 
@@ -31,15 +31,15 @@ VyOS ── isolated network ── gateway ── NAT ── Internet ── hu
 
 1. The EVE-NG VM needs one card with Internet access (NAT) and one on VyOS's outside network. Site B: Cloud1. Site A: add a card on VMnet10.
 2. Remove `172.16.x.1` from the Windows PC: two machines can't share an address.
-3. Copy the `gateway` folder to the VM, then run it with the hub's public key and address, which Shino sends privately:
+3. Copy the `gateway` folder to the VM, then run it with the hub's public key and address, which Saif sends privately:
 
    ```
    bash setup.sh b HUB_PUBLIC_KEY HUB_ADDRESS
    ```
 
    Site A uses `a`. If VyOS's outside network is not on `pnet1`, add the card's name at the end.
-4. Send Shino the **public** key it prints. The private key never leaves the VM.
-5. When Shino has added it: `systemctl enable --now wg-quick@wg0`. It also starts with the VM.
+4. Send Saif the **public** key it prints. The private key never leaves the VM.
+5. When Saif has added it: `systemctl enable --now wg-quick@wg0`. It also starts with the VM.
 
 The firewall loads before the tunnel. If it fails, the tunnel does not start. Never run `apt upgrade` on EVE-NG: it has its own kernel.
 
@@ -112,7 +112,7 @@ If the ping to the hub fails, compare the public keys first: WireGuard ignores a
 2. From Site B, `sudo ping -I 10.2.10.1 10.1.10.1` answers. Change the numbers for the other sites.
 3. On the path between the sites, `tcpdump` shows only ESP and UDP 500/4500, and no `10.x` address.
 
-**Tested on 26 December 2026**, on Shino's laptop, with no WireGuard inside any VyOS:
+**Tested on 26 December 2026**, on Saif's laptop, with no WireGuard inside any VyOS:
 
 | Part | In the test |
 |---|---|

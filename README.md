@@ -12,6 +12,6 @@ A simulated faculty network (EVE-NG Community, 3 sites on 3 PCs) where every req
 
 | Person | PC | Site | Main area |
 |---|---|---|---|
-| Shino | 8 GB | C, annex | Policies, posture, certificates, tests, report editing |
+| Saif | 8 GB | C, annex | Policies, posture, certificates, tests, report editing |
 | Baha | 24 GB | A, datacenter | Keycloak, Envoy, apps, log server |
-| Frozedy | 16 GB | B, main campus | WireGuard, VyOS, IPsec, DMZ, TACACS+ on devices |
+| Ayoub | 16 GB | B, main campus | WireGuard, VyOS, IPsec, DMZ, TACACS+ on devices |

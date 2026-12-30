@@ -92,7 +92,7 @@ From picking a task to a tagged version. ([source](workflow/06-git-workflow.mmd)
 
 ### Task dependencies
 
-What waits for what. Blue: Shino. Green: Baha. Orange: Frozedy. Thick line: longest chain. ([source](workflow/07-task-dependencies.mmd))
+What waits for what. Blue: Saif. Green: Baha. Orange: Ayoub. Thick line: longest chain. ([source](workflow/07-task-dependencies.mmd))
 
 ![Task dependencies](workflow/07-task-dependencies.png)
 

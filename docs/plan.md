@@ -17,8 +17,8 @@ The first schedule started on 17 December. This one starts on 22 December and as
 
 ## Decisions needed tonight
 
-1. **WireGuard hub:** decided on 26 December, Shino. The home has a public IPv4 address. The cost is an upload of about 2 Mbps, shared by all traffic between sites.
-2. **Hypervisor:** what do Baha and Frozedy run EVE in, and is nested virtualization on?
+1. **WireGuard hub:** decided on 26 December, Saif. The home has a public IPv4 address. The cost is an upload of about 2 Mbps, shared by all traffic between sites.
+2. **Hypervisor:** what do Baha and Ayoub run EVE in, and is nested virtualization on?
 3. **Images:** everyone needs the same VyOS build. IOL L2 and L3 images are already in the course folder.
 4. **Report language:** French, like the brief?
 
@@ -26,7 +26,7 @@ The first schedule started on 17 December. This one starts on 22 December and as
 
 "Waits for" lists what must be finished first. Everything else can start at once.
 
-### Shino
+### Saif
 
 | ID | Task | Due | Waits for | Done when |
 |---|---|---|---|---|
@@ -51,7 +51,7 @@ The first schedule started on 17 December. This one starts on 22 December and as
 | B5 | Step-up login and device certificates at Envoy | 27 | B2, S2 | Finance asks for OTP; OPA receives the device ID |
 | B6 | Log server | 27 | B4 | Envoy, OPA, Keycloak and VyOS lines arrive, without tokens |
 
-### Frozedy
+### Ayoub
 
 | ID | Task | Due | Waits for | Done when |
 |---|---|---|---|---|
@@ -66,13 +66,13 @@ The first schedule started on 17 December. This one starts on 22 December and as
 
 | ID | Chapter | Owner | Draft | Final |
 |---|---|---|---|---|
-| R1 | Introduction, policies, posture, tests, performance, limits | Shino | 28 | 30 |
+| R1 | Introduction, policies, posture, tests, performance, limits | Saif | 28 | 30 |
 | R2 | Identity, Envoy, apps, logs | Baha | 28 | 30 |
-| R3 | Network, IPsec, firewall, TACACS+ | Frozedy | 28 | 30 |
+| R3 | Network, IPsec, firewall, TACACS+ | Ayoub | 28 | 30 |
 
 ## Where we are most exposed
 
-F1 → F3 → G2 is the longest chain, and Frozedy carries all of it. Shino pairs with Frozedy on F1 tonight, and Baha tests F2 on their own PC on the 24th.
+F1 → F3 → G2 is the longest chain, and Ayoub carries all of it. Saif pairs with Ayoub on F1 tonight, and Baha tests F2 on their own PC on the 24th.
 
 ## If we fall behind, cut in this order
 

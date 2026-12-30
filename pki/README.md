@@ -1,12 +1,12 @@
 # Lab certificates
 
-**Owner:** Shino
+**Owner:** Saif
 
 **Holds:** the public CA certificate, `ca.crt`, and the steps to issue certificates
 
 **Tasks:** S2 in [the plan](../docs/plan.md)
 
-The CA lives in `~/campus-ca` on Shino's PC, outside Git. **`ca.key` never leaves that folder**, except for an offline backup: whoever holds it and its password can create a trusted device.
+The CA lives in `~/campus-ca` on Saif's PC, outside Git. **`ca.key` never leaves that folder**, except for an offline backup: whoever holds it and its password can create a trusted device.
 
 ## Deploy
 

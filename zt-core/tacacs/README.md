@@ -1,6 +1,6 @@
 # TACACS+ server
 
-**Owner:** Shino (first working version by Baha, on site A)
+**Owner:** Saif (first working version by Baha, on site A)
 
 **Holds:** installer for `tac_plus-ng` with NETADMIN and NOC roles
 
