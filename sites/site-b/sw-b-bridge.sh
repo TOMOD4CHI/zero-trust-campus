@@ -5,7 +5,12 @@ set -e
 br=vnet0_2
 ip link set $br type bridge vlan_filtering 1
 port(){ bridge vlan del dev $1 vid 1 2>/dev/null || true; }
-port vunl0_1_1; for v in 10 15 20 30 40 50 80; do bridge vlan add dev vunl0_1_1 vid $v; done
+# The router's port: VyOS inside the lab, or in its own VM through the EVE VM's card 6
+[ -d /sys/class/net/eth5 ] && ip link set eth5 master $br up
+for r in vunl0_1_1 eth5; do
+  [ -d /sys/class/net/$r ] || continue
+  port $r; for v in 10 15 20 30 40 50 80; do bridge vlan add dev $r vid $v; done
+done
 while read -r p v; do port $p; bridge vlan add dev $p vid $v pvid untagged; done <<< "vunl0_2_0 20
 vunl0_3_0 50
 vunl0_4_0 40"
@@ -17,4 +22,4 @@ while read -r p v; do
 done <<< "eth2 20
 eth3 15
 eth4 80"
-bridge vlan show | grep -A7 -E 'vunl|^eth[2-4]'
+bridge vlan show | grep -A7 -E 'vunl|^eth[2-5]'
