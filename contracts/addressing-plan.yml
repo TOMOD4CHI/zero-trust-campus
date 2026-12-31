@@ -4,8 +4,8 @@ timezone: Africa/Tunis
 
 sites:
   a: {name: datacenter, owner: Baha, prefix: 10.1.0.0/16, wan: 172.16.1.0/24}
-  b: {name: main-campus, owner: Frozedy, prefix: 10.2.0.0/16, wan: 172.16.2.0/24}
-  c: {name: annex, owner: Shino, prefix: 10.3.0.0/16, wan: 172.16.3.0/24}
+  b: {name: main-campus, owner: Ayoub, prefix: 10.2.0.0/16, wan: 172.16.2.0/24}
+  c: {name: annex, owner: Saif, prefix: 10.3.0.0/16, wan: 172.16.3.0/24}
 
 # Subnet = 10.<site number>.<vlan>.0/24, VyOS gateway = .1
 # WAN: PC bridge = .1, VyOS eth0 = .2
@@ -23,7 +23,7 @@ vlans:
 
 underlay:
   wireguard: 10.200.0.0/24
-  wireguard_hosts: {baha: 10.200.0.1, frozedy: 10.200.0.2, shino: 10.200.0.3, vps_relay: 10.200.0.254}
+  wireguard_hosts: {baha: 10.200.0.1, ayoub: 10.200.0.2, saif: 10.200.0.3, vps_relay: 10.200.0.254}
   allowed_prefixes: [10.200.0.0/24, 172.16.0.0/16]   # never a home LAN
 
 ipsec_links:

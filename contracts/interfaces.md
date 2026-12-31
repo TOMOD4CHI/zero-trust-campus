@@ -1,6 +1,6 @@
 # Interfaces between our parts
 
-## 1. Token: Keycloak (Baha) to OPA (Shino)
+## 1. Token: Keycloak (Baha) to OPA (Saif)
 
 | Claim | Example | Use |
 |---|---|---|
@@ -12,7 +12,7 @@
 
 Access tokens last 3 minutes.
 
-## 2. Request: Envoy (Baha) to OPA (Shino)
+## 2. Request: Envoy (Baha) to OPA (Saif)
 
 | OPA input | Meaning |
 |---|---|
@@ -23,7 +23,7 @@ Access tokens last 3 minutes.
 
 Capture one real request on day one and save it as `policies/opa/tests/sample-input.json`. If a field differs, fix this file first.
 
-## 3. Device record: posture collector to OPA (both Shino)
+## 3. Device record: posture collector to OPA (both Saif)
 
 Stored at `data.devices["ADMIN-PC-01"]`:
 
