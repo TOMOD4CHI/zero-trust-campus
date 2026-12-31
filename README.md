@@ -116,6 +116,7 @@ opa test policies/opa/campus.rego policies/opa/campus_test.rego contracts/access
 - A disabled account can keep working for up to 3 minutes, until its token expires.
 - Nothing is duplicated. If Keycloak goes down, nobody can log in.
 - Site B's switch is a Linux bridge, not a Cisco one, because we had no image for it there.
+- Site C's switch doesn't use TACACS+ yet. The configuration is written but not loaded.
 
 ## Finding your way around
 
