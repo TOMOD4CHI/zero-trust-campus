@@ -19,7 +19,7 @@ We use no DHCP: addresses are typed by hand. So DHCP snooping only blocks false 
 | File | `sites/site-a/sw-a.security.txt` | `sites/site-b/sw-b-security.sh` | `sites/site-c/sw-c.security.txt` |
 | Tested | **Yes, on 27 December**, on the real switch ([screenshots](../tests/evidence/switch-site-a/)) | **Yes, on 30 December**, on the real EVE-NG VM ([screenshot](../tests/evidence/switch-site-b/)) | **Yes, on 27 December**, on the real switch |
 | `login block-for` | Yes | Yes, per account | In `sw-c.aaa.example`, not loaded yet |
-| TACACS+ logins, local backup | Yes, in `switch.cfg.example` | **Yes, on 31 December**, in `switch-aaa/` | Ready in `sw-c.aaa.example`, **not loaded yet** |
+| TACACS+ logins, local backup | **Yes**, in `switch.cfg.example`. Local backup tested on 30 December, server stopped ([screenshot](../tests/evidence/switch-site-a/4-local-backup.png)) | **Yes, on 31 December**, in `switch-aaa/` | Ready in `sw-c.aaa.example`, **not loaded yet** |
 
 **Our Cisco image may not support everything.** It has no ARP inspection. Port security, VLAN hardening and DHCP snooping work on it: tested at Site C. A command can also be accepted and do nothing. A protection counts as done only when its attack fails.
 
