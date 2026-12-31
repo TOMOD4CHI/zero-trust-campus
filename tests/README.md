@@ -43,3 +43,15 @@ The log server of Site A kept two of these denials. The request number links Env
 Not played yet: the `zone` half of scenario 15.
 
 Type the whole address, with `https://`. Without it the browser tries port 80, which the firewalls drop, and the page loads forever.
+
+## Other evidence
+
+| Folder | Shows |
+|---|---|
+| [site-a-real](evidence/site-a-real/) | Scenarios 1, 2, 5, 12, 13 and 19 and the delays on the real `zt-core`, then `itadm01` changing the switch |
+| [site-a-access](evidence/site-a-access/) | Scenarios 1 and 5 on the real `zt-core`, from a PC connected directly to it, and `noc01` refused |
+| [keycloak-login](evidence/keycloak-login/) | 13 login cases, on a test machine |
+| [scenario_21](evidence/scenario_21/) | A Site C student tries SSH on the router: five timeouts, and the drops in its log |
+| [log_server](evidence/log_server/) | The laptop tries to send a false line to the log server |
+| [wireguard_hub](evidence/wireguard_hub/) | Checks through the hub: a guest blocked, only ESP on the wire |
+| [f1-gateway-site-b](evidence/f1-gateway-site-b/) | Site B's gateway, its real PCs, and the first pings through the real hub |

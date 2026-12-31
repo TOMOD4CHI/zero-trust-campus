@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2ea44f"/></marker></defs><rect width="1200" height="760" rx="20" fill="#0d1117"/><rect x="40" y="30" width="1120" height="300" rx="14" fill="#161b22" stroke="#60a5fa" stroke-width="1.5"/><text x="60" y="62" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="#60a5fa" text-anchor="start">Site A · Datacenter</text><text x="60" y="84" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#9da7b3" text-anchor="start">10.1.0.0/16 · Zero Trust core, apps, logs</text><rect x="70" y="105" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><path transform="translate(84,122) scale(1.1666666666666667)" fill="#33c6e9" d="m18.742 1.182-12.493.002C4.155 4.784 2.079 8.393 0 12.002c2.071 3.612 4.162 7.214 6.252 10.816l12.49-.004 3.089-5.404h2.158v-.002H24L23.996 6.59h-2.168zM8.327 4.792h2.081l1.04 1.8-3.12 5.413 3.117 5.403-1.035 1.81H8.327a2047.566 2047.566 0 0 0-4.168-7.204C5.547 9.606 6.937 7.2 8.327 4.792Zm6.241 0 2.086.003c1.393 2.405 2.78 4.813 4.166 7.222l-4.167 7.2h-2.08c-.382-.562-1.038-1.808-1.038-1.808l3.123-5.405-3.124-5.413z"/><text x="124" y="133" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">Keycloak</text><text x="124" y="152" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">Identity and MFA</text><rect x="315" y="105" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><path transform="translate(329,122) scale(1.1666666666666667)" fill="#d58ac4" d="m23.351 7.593-7.068-4.379a1.034 1.034 0 0 0-.84-.117c-.02.01-.052.021-.074.032L8.471 6.105a.695.695 0 0 0-.435.68l.17 7.355c.01.298.191.595.478.765l7.068 4.38c.255.159.574.201.84.116.02-.01.053-.021.074-.032l6.898-2.976a.705.705 0 0 0 .436-.68l-.17-7.355c-.011-.297-.192-.584-.479-.765m-7.185 10.044-6.143-3.805-.149-6.388 5.995-2.583 6.143 3.805.149 6.388zm.011-6.027a.832.832 0 0 0-.414-.67l-5.06-3.135-.159.064.032 1.52 4.007 2.487.095 4.06 1.53.946.086-.032zm-6.058 7.132L5.41 15.83l-.116-4.89 2.146-.924-.042-1.69-3.327 1.435a.611.611 0 0 0-.382.595l.138 5.74c0 .265.16.52.414.67l5.516 3.422c.224.138.5.18.734.106a.15.15 0 0 1 .064-.021l3.252-1.403-1.616-1zm-2.615-6.1-1.52-.947.032 1.446 1.52.946zm2.19 5.059-.032-1.414-1.329-.83c-.021-.01-.042-.031-.053-.042l.032 1.425zm-4.751 1.902-3.476-2.158-.085-3.613 1.7-.734-.031-1.445-2.72 1.17a.527.527 0 0 0-.33.51l.106 4.336c0 .223.138.446.35.574l4.167 2.582a.822.822 0 0 0 .627.096c.021-.01.043-.01.064-.021l2.561-1.106-1.392-.86Z"/><text x="369" y="133" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">Envoy</text><text x="369" y="152" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">Enforces each decision</text><rect x="560" y="105" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(574,122) scale(1.1666666666666667)" fill="none" stroke="#c9d1d9" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 3v18" />
+  <path d="m19 8 3 8a5 5 0 0 1-6 0zV7" />
+  <path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1" />
+  <path d="m5 8 3 8a5 5 0 0 1-6 0zV7" />
+  <path d="M7 21h10" />
+</g><text x="614" y="133" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">OPA</text><text x="614" y="152" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">Decides</text><rect x="70" y="177" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(84,194) scale(1.1666666666666667)" fill="none" stroke="#f0b429" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
+</g><text x="124" y="205" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">Posture collector</text><text x="124" y="224" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">Device health</text><rect x="315" y="177" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(329,194) scale(1.1666666666666667)" fill="none" stroke="#f97583" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 19h8" />
+  <path d="m4 17 6-6-6-6" />
+</g><text x="369" y="205" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">TACACS+</text><text x="369" y="224" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">Network admins</text><rect x="560" y="177" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(574,194) scale(1.1666666666666667)" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10" />
+  <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+  <path d="M2 12h20" />
+</g><text x="614" y="205" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">DNS and NTP</text><text x="614" y="224" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">Names and time</text><rect x="70" y="249" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(84,266) scale(1.1666666666666667)" fill="none" stroke="#7ee787" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="7" height="7" x="3" y="3" rx="1" />
+  <rect width="7" height="7" x="14" y="3" rx="1" />
+  <rect width="7" height="7" x="14" y="14" rx="1" />
+  <rect width="7" height="7" x="3" y="14" rx="1" />
+</g><text x="124" y="277" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">Applications</text><text x="124" y="296" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">LMS, records, finance</text><rect x="315" y="249" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(329,266) scale(1.1666666666666667)" fill="none" stroke="#d2a8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M15 12h-5" />
+  <path d="M15 8h-5" />
+  <path d="M19 17V5a2 2 0 0 0-2-2H4" />
+  <path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" />
+</g><text x="369" y="277" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">Log server</text><text x="369" y="296" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">rsyslog</text><rect x="880" y="177" width="250" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(894,194) scale(1.1666666666666667)" fill="none" stroke="#f57c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="20" height="8" x="2" y="14" rx="2" />
+  <path d="M6.01 18H6" />
+  <path d="M10.01 18H10" />
+  <path d="M15 10v4" />
+  <path d="M17.84 7.17a4 4 0 0 0-5.66 0" />
+  <path d="M20.66 4.34a8 8 0 0 0-11.31 0" />
+</g><text x="934" y="205" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">VyOS-A</text><text x="934" y="224" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">Zone firewall, default deny</text><rect x="40" y="480" width="520" height="250" rx="14" fill="#161b22" stroke="#7ee787" stroke-width="1.5"/><text x="60" y="512" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="#7ee787" text-anchor="start">Site B · Main campus</text><text x="60" y="534" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#9da7b3" text-anchor="start">10.2.0.0/16</text><rect x="290" y="505" width="245" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(304,522) scale(1.1666666666666667)" fill="none" stroke="#f57c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="20" height="8" x="2" y="14" rx="2" />
+  <path d="M6.01 18H6" />
+  <path d="M10.01 18H10" />
+  <path d="M15 10v4" />
+  <path d="M17.84 7.17a4 4 0 0 0-5.66 0" />
+  <path d="M20.66 4.34a8 8 0 0 0-11.31 0" />
+</g><text x="344" y="533" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">VyOS-B</text><text x="344" y="552" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">Zone firewall</text><rect x="60" y="585" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(74,602) scale(1.1666666666666667)" fill="none" stroke="#7ee787" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M14 22v-1a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v1" />
+  <path d="M22 16v-1a3 3 0 0 0-3-3h-4" />
+  <circle cx="16" cy="5" r="3" />
+  <circle cx="8" cy="11" r="3" />
+</g><text x="114" y="613" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">Campus users</text><text x="114" y="632" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">Students, faculty, staff</text><rect x="305" y="585" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(319,602) scale(1.1666666666666667)" fill="none" stroke="#7ee787" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M10 15H6a4 4 0 0 0-4 4v2" />
+  <path d="m14.305 16.53.923-.382" />
+  <path d="m15.228 13.852-.923-.383" />
+  <path d="m16.852 12.228-.383-.923" />
+  <path d="m16.852 17.772-.383.924" />
+  <path d="m19.148 12.228.383-.923" />
+  <path d="m19.53 18.696-.382-.924" />
+  <path d="m20.772 13.852.924-.383" />
+  <path d="m20.772 16.148.924.383" />
+  <circle cx="18" cy="15" r="3" />
+  <circle cx="9" cy="7" r="4" />
+</g><text x="359" y="613" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">IT admins</text><text x="359" y="632" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">SSH to switches</text><rect x="60" y="655" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(74,672) scale(1.1666666666666667)" fill="none" stroke="#f0b429" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 20h.01" />
+  <path d="M2 8.82a15 15 0 0 1 20 0" />
+  <path d="M5 12.859a10 10 0 0 1 14 0" />
+  <path d="M8.5 16.429a5 5 0 0 1 7 0" />
+</g><text x="114" y="683" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">Guests</text><text x="114" y="702" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">Portal only</text><rect x="305" y="655" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(319,672) scale(1.1666666666666667)" fill="none" stroke="#009639" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10" />
+  <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+  <path d="M2 12h20" />
+</g><text x="359" y="683" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">DMZ portal</text><text x="359" y="702" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">nginx, HTTPS</text><rect x="640" y="480" width="520" height="250" rx="14" fill="#161b22" stroke="#f0b429" stroke-width="1.5"/><text x="660" y="512" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="19" font-weight="700" fill="#f0b429" text-anchor="start">Site C · Annex</text><text x="660" y="534" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#9da7b3" text-anchor="start">10.3.0.0/16</text><rect x="890" y="505" width="245" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(904,522) scale(1.1666666666666667)" fill="none" stroke="#f57c00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <rect width="20" height="8" x="2" y="14" rx="2" />
+  <path d="M6.01 18H6" />
+  <path d="M10.01 18H10" />
+  <path d="M15 10v4" />
+  <path d="M17.84 7.17a4 4 0 0 0-5.66 0" />
+  <path d="M20.66 4.34a8 8 0 0 0-11.31 0" />
+</g><text x="944" y="533" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">VyOS-C</text><text x="944" y="552" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">Zone firewall</text><rect x="660" y="585" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(674,602) scale(1.1666666666666667)" fill="none" stroke="#7ee787" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M14 22v-1a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v1" />
+  <path d="M22 16v-1a3 3 0 0 0-3-3h-4" />
+  <circle cx="16" cy="5" r="3" />
+  <circle cx="8" cy="11" r="3" />
+</g><text x="714" y="613" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">Campus users</text><text x="714" y="632" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">Students, faculty, staff</text><rect x="905" y="585" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(919,602) scale(1.1666666666666667)" fill="none" stroke="#f0b429" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M12 20h.01" />
+  <path d="M2 8.82a15 15 0 0 1 20 0" />
+  <path d="M5 12.859a10 10 0 0 1 14 0" />
+  <path d="M8.5 16.429a5 5 0 0 1 7 0" />
+</g><text x="959" y="613" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">Guests</text><text x="959" y="632" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">Isolated</text><rect x="660" y="655" width="230" height="62" rx="10" fill="#21262d" stroke="#30363d" stroke-width="1.5"/><g transform="translate(674,672) scale(1.1666666666666667)" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z" />
+  <path d="M20.054 15.987H3.946" />
+</g><text x="714" y="683" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="15" font-weight="600" fill="#e6edf3" text-anchor="start">Real laptop</text><text x="714" y="702" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="12" font-weight="400" fill="#9da7b3" text-anchor="start">Posture agent + certificate</text><path d="M300 480 L300 332" fill="none" stroke="#2ea44f" stroke-width="3" stroke-dasharray="9 6" marker-start="url(#a)" marker-end="url(#a)"/><path d="M900 480 L900 332" fill="none" stroke="#2ea44f" stroke-width="3" stroke-dasharray="9 6" marker-start="url(#a)" marker-end="url(#a)"/><path d="M500 480 L500 450 L700 450 L700 480" fill="none" stroke="#2ea44f" stroke-width="3" stroke-dasharray="9 6" marker-start="url(#a)" marker-end="url(#a)"/><rect x="230" y="390" width="140" height="32" rx="16" fill="#0d1117" stroke="#2ea44f" stroke-width="1.5"/><g transform="translate(244,397) scale(0.75)" fill="none" stroke="#2ea44f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="16" r="1" />
+  <rect x="3" y="10" width="18" height="12" rx="2" />
+  <path d="M7 10V7a5 5 0 0 1 10 0v3" />
+</g><text x="270" y="411" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#e6edf3" text-anchor="start">IPsec IKEv2</text><rect x="830" y="390" width="140" height="32" rx="16" fill="#0d1117" stroke="#2ea44f" stroke-width="1.5"/><g transform="translate(844,397) scale(0.75)" fill="none" stroke="#2ea44f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="16" r="1" />
+  <rect x="3" y="10" width="18" height="12" rx="2" />
+  <path d="M7 10V7a5 5 0 0 1 10 0v3" />
+</g><text x="870" y="411" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#e6edf3" text-anchor="start">IPsec IKEv2</text><rect x="530" y="434" width="140" height="32" rx="16" fill="#0d1117" stroke="#2ea44f" stroke-width="1.5"/><g transform="translate(544,441) scale(0.75)" fill="none" stroke="#2ea44f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="16" r="1" />
+  <rect x="3" y="10" width="18" height="12" rx="2" />
+  <path d="M7 10V7a5 5 0 0 1 10 0v3" />
+</g><text x="570" y="455" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="13" font-weight="400" fill="#e6edf3" text-anchor="start">IPsec IKEv2</text><text x="600" y="392" font-family="Segoe UI,Helvetica,Arial,sans-serif" font-size="14" font-weight="400" fill="#9da7b3" text-anchor="middle">WireGuard between three homes stands in for the Internet</text></svg>
