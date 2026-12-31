@@ -502,7 +502,8 @@ device reseau {
     address = 10.1.60.0/24, 10.1.10.0/24, 10.2.10.0/24, 10.3.10.0/24, ...
     key = "..." }
 profile noc { script { if (service == shell) {
-    if (cmd == "") { set priv-lvl = 15 permit }
+    if (cmd == "") { if (device == routeurs) set priv-lvl = 1
+                     else set priv-lvl = 15 permit }
     if (cmd =~ /^show (version|vlan|interfaces|ip|mac|clock)( |$)/) permit
     if (cmd =~ /^(ping|traceroute) /) permit
     if (cmd =~ /^(exit|logout|quit)( |$)/) permit
@@ -531,9 +532,9 @@ aaa accounting commands 15 default start-stop group tacacs+
 \end{verbatim}
 \end{excerpt}
 
-The word \code{local} covers a failure: if the server no longer answers, an emergency account stored on the switch still gives access. One limit remains, because these accounts use only a password, without the second factor required for sensitive applications.
+The word \code{local} covers a failure: if the server no longer answers, an emergency account stored on the switch still gives access. We checked this on 30 December on the Cisco switch of site A: with the server stopped, the \code{secours} account logged in over SSH with level 15. The site B switch, a Linux bridge, follows the same rule: an SSH service reserved for administrators asks TACACS+ at login, then before each command. We also tried the failure there, on 31 December. With the server reachable, the emergency account is refused; with the server cut off, it opens the session; after three wrong passwords, it is blocked for two minutes. One limit remains, because these accounts use only a password, without the second factor required for sensitive applications.
 
-The same server does not give the same protection on a router. VyOS reads only the privilege level returned at login, and then no longer asks the server about each command. Our server gives level 15 to both accounts, as the switch requires. We tried it on an isolated copy of VyOS-B, with a test key (Table~\ref{t:tacvyos}): \code{noc01} became a full administrator there. With level 1 for the routers' addresses only, it keeps nothing but reading. The site B router has been set up for the real server since 30 December, but the login has not yet been tried between the two sites. The level still has to be corrected on the server; until then, this router can only be managed from its console, not over SSH.
+The same server does not give the same protection on a router. VyOS reads only the privilege level returned at login, and then no longer asks the server about each command. Our server gave level 15 to both accounts, as the switch requires. We tried it on an isolated copy of VyOS-B, with a test key (Table~\ref{t:tacvyos}): \code{noc01} became a full administrator there. With level 1 for the routers' addresses only, it keeps nothing but reading. This correction was applied to the real server. On 31 December, on the real VyOS-B and through IPsec, \code{itadm01} entered configuration mode and \code{noc01} was refused. This router can only be managed from its console, not over SSH.
 
 \begin{tbl}{Rights of \code{noc01} on VyOS by level received, in the lab}{t:tacvyos}
 \begin{tabularx}{\linewidth}{LP{4.2cm}P{4.2cm}}\toprule

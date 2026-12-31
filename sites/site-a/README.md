@@ -24,6 +24,7 @@ VyOS and the servers run in VMware, beside EVE-NG, so Windows Memory Integrity c
   Router already in use: add the fifth card (VMnet14, `eth4`) and type `delete firewall` before stage 1.
 - `switch.cfg.example`: replace `CHANGE_ME_*` first.
 - `sw-a.security.txt`: the switch protections, to load after it. See [switch security](../../docs/switch-security.md).
+- The local backup account `secours` was tested on 30 December, with the TACACS+ server stopped: [screenshot](../../tests/evidence/switch-site-a/4-local-backup.png).
 
 ## Check
 

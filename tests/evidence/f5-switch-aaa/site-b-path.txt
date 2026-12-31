@@ -1,0 +1,8 @@
+30 December 2026, 23:52 UTC. Site B, temporary PC at the address of the switch, VLAN 10
+switch address 10.2.10.2 -> gateway: 2 received
+switch address 10.2.10.2 -> TACACS+ 10.1.60.30:49
+shared key -> asks for the password
+wrong key  -> unreadable answer
+IT admins  -> switch, SSH: open
+IT admins  -> TACACS+ 49 : blocked
+switch     -> app 8001   : blocked

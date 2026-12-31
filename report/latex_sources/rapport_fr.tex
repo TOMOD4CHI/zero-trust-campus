@@ -505,7 +505,8 @@ device reseau {
     address = 10.1.60.0/24, 10.1.10.0/24, 10.2.10.0/24, 10.3.10.0/24, ...
     key = "..." }
 profile noc { script { if (service == shell) {
-    if (cmd == "") { set priv-lvl = 15 permit }
+    if (cmd == "") { if (device == routeurs) set priv-lvl = 1
+                     else set priv-lvl = 15 permit }
     if (cmd =~ /^show (version|vlan|interfaces|ip|mac|clock)( |$)/) permit
     if (cmd =~ /^(ping|traceroute) /) permit
     if (cmd =~ /^(exit|logout|quit)( |$)/) permit
@@ -534,9 +535,9 @@ aaa accounting commands 15 default start-stop group tacacs+
 \end{verbatim}
 \end{excerpt}
 
-Le mot \code{local} prévoit la panne : si le serveur ne répond plus, un compte de secours enregistré sur le \emph{switch} permet encore d'entrer. Une limite demeure, car ces comptes utilisent seulement un mot de passe, sans le deuxième facteur demandé pour les applications sensibles.
+Le mot \code{local} prévoit la panne : si le serveur ne répond plus, un compte de secours enregistré sur le \emph{switch} permet encore d'entrer. Nous l'avons vérifié le 30 décembre sur le \emph{switch} Cisco du site A : serveur arrêté, le compte \code{secours} est entré en SSH avec le niveau 15. Le \emph{switch} du site B, un pont Linux, suit la même règle : un service SSH réservé aux administrateurs interroge TACACS+ à la connexion, puis avant chaque commande. Nous y avons aussi essayé la panne, le 31 décembre. Serveur joignable, le compte de secours est refusé ; serveur coupé, il ouvre la session ; après trois mots de passe faux, il est bloqué pendant deux minutes. Une limite demeure, car ces comptes utilisent seulement un mot de passe, sans le deuxième facteur demandé pour les applications sensibles.
 
-Le même serveur ne donne pas la même protection sur un routeur. VyOS lit seulement le niveau de privilège renvoyé à la connexion, puis n'interroge plus le serveur commande par commande. Or notre serveur donne le niveau 15 aux deux comptes, comme le \emph{switch} le demande. Nous l'avons essayé sur une copie isolée de VyOS-B, avec une clé de test (tableau~\ref{t:tacvyos}) : \code{noc01} y devenait administrateur complet. Avec le niveau 1 pour les seules adresses des routeurs, il ne garde que la lecture. Le routeur du site B est réglé pour le vrai serveur depuis le 30 décembre, mais la connexion n'a pas encore été essayée entre les deux sites. La correction du niveau reste à faire sur le serveur ; en attendant, ce routeur n'est administrable que depuis sa console, et non par SSH.
+Le même serveur ne donne pas la même protection sur un routeur. VyOS lit seulement le niveau de privilège renvoyé à la connexion, puis n'interroge plus le serveur commande par commande. Or notre serveur donnait le niveau 15 aux deux comptes, comme le \emph{switch} le demande. Nous l'avons essayé sur une copie isolée de VyOS-B, avec une clé de test (tableau~\ref{t:tacvyos}) : \code{noc01} y devenait administrateur complet. Avec le niveau 1 pour les seules adresses des routeurs, il ne garde que la lecture. Cette correction a été appliquée au vrai serveur. Le 31 décembre, sur le vrai VyOS-B et à travers IPsec, \code{itadm01} est entré en configuration et \code{noc01} se l'est vu refuser. Ce routeur n'est administrable que depuis sa console, et non par SSH.
 
 \begin{tbl}{Droits de \code{noc01} sur VyOS selon le niveau reçu, en labo}{t:tacvyos}
 \begin{tabularx}{\linewidth}{LP{4.2cm}P{4.2cm}}\toprule

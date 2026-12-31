@@ -14,9 +14,11 @@
 | `vyos-b.stage2.example` | Router: IPsec tunnels, to load after stage 1 with the real keys |
 | `vyos-b.stage3.txt` | Router: what Site B may reach, to load after stage 2 |
 | `vyos-b.stage4.txt` | Router: the campus time server, to load after stage 3 |
-| `vyos-b.stage5.example` | Router: TACACS+ logins. Loaded on 30 December, read the warning below |
+| `vyos-b.stage5.example` | Router: TACACS+ logins. Loaded and tested with the real server |
 | `portal/` | Public portal in the DMZ: the page and the nginx config |
 | `sw-b.txt` | Cisco IOL L2 switch. **Not tested yet** |
+| `switch-aaa/` | Administrator logins of this bridge: TACACS+, local backup, block after 3 failures. See [switch security](../../docs/switch-security.md#administrator-logins) |
+| `sw-b.aaa.example` | The same logins with TACACS+ and a local backup, for the day a Cisco switch replaces the bridge |
 | `Site-B.unl` | EVE-NG lab: the router and three PCs |
 | `sw-b-bridge.sh` | Makes the lab's `sw-b` network act as the VLAN switch, until we have the IOL image. It also plugs in the real PCs and the portal server |
 | `sw-b-security.sh` | Switch protections for this bridge. See [switch security](../../docs/switch-security.md) |
@@ -41,7 +43,7 @@ Then load `vyos-b.stage2.example`, with the real keys inside. After it, load `vy
 | Changes the config | **yes** | no |
 | `sudo` | **yes** | no |
 
-`itadm01` keeps every right in both cases, and the local account still works with the server stopped ([screenshot](../../tests/evidence/f5-tacacs/1-noc01-on-vyos.png)). **Stage 5 is loaded on the real VyOS-B** with the real key ([screenshot](../../tests/evidence/f5-tacacs/2-vyos-b-stage5.png)), and the local account still logs in while the server is out of reach. The login through the real server is not tested yet. Until the server is fixed, open no SSH to this router. The fix we tested, in `tac_plus-ng.cfg`:
+`itadm01` keeps every right in both cases, and the local account still works with the server stopped ([screenshot](../../tests/evidence/f5-tacacs/1-noc01-on-vyos.png)). **Stage 5 is loaded on the real VyOS-B** with the real key ([screenshot](../../tests/evidence/f5-tacacs/2-vyos-b-stage5.png)), and the local account still logs in while the server is out of reach. **Tested on 31 December with the real server**, corrected by Baha: `itadm01` enters `configure` ([screenshot](../../tests/evidence/f5-tacacs/3-itadm01-real-server.png)), `noc01` is refused ([screenshot](../../tests/evidence/f5-tacacs/4-noc01-real-server.png)). The correction, in `tac_plus-ng.cfg`:
 
 1. Remove `10.255.0.2/32` and `10.255.0.6/32` from `device reseau`: an address may appear only once.
 2. Add a device with the same key and only the routers:

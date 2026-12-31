@@ -17,6 +17,7 @@
 | `vyos-c.stage4.txt` | Router: the campus time server, to load after stage 3 |
 | `sw-c.txt` | Cisco IOL L2 switch |
 | `sw-c.security.txt` | Its protections, to load after it. See [switch security](../../docs/switch-security.md) |
+| `sw-c.aaa.example` | Its administrator logins with TACACS+ and a local backup. **Not loaded yet**, steps in [switch security](../../docs/switch-security.md#administrator-logins) |
 
 ## Deploy
 
