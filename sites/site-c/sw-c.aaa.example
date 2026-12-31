@@ -1,0 +1,53 @@
+! sw-c, administrator logins: TACACS+ first, the local account only if the server does not answer.
+! Same AAA lines as Site A's switch (sites/site-a/switch.cfg.example). Not loaded yet.
+! Load sw-c.txt first. Replace CHANGE_ME_*, then paste from the console, after "enable" and "configure terminal".
+! Type "write memory" only when both logins work.
+
+! --- Part 1. The local backup account, before anything else
+username secours privilege 15 secret CHANGE_ME_SECOURS
+enable secret CHANGE_ME_ENABLE
+
+! --- Part 2. An address in VLAN 10, and SSH
+no ip routing
+ip default-gateway 10.3.10.1
+ip domain-name campus.internal
+interface vlan 10
+ ip address 10.3.10.2 255.255.255.0
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ no shutdown
+ exit
+crypto key generate rsa modulus 2048
+ip ssh version 2
+
+! --- Part 3. AAA. The console always uses the local account, so a mistake here cannot lock us out.
+aaa new-model
+tacacs server ZT-CORE
+ address ipv4 10.1.60.30
+ key CHANGE_ME_TACACS
+ exit
+ip tacacs source-interface vlan 10
+aaa authentication login CONSOLE local
+aaa authentication login default group tacacs+ local
+aaa authorization exec default group tacacs+ local
+aaa authorization config-commands
+aaa authorization commands 1 default group tacacs+ local
+aaa authorization commands 15 default group tacacs+ local
+aaa accounting exec default start-stop group tacacs+
+aaa accounting commands 1 default start-stop group tacacs+
+aaa accounting commands 15 default start-stop group tacacs+
+line con 0
+ login authentication CONSOLE
+line vty 0 4
+ transport input ssh
+ exit
+
+! --- Part 4. Password guessing over SSH: 3 failures in 60 s close SSH for 120 s, except for the IT admins
+ip access-list standard ADMINS
+ permit 10.2.15.0 0.0.0.255
+ exit
+login block-for 120 attempts 3 within 60
+login quiet-mode access-class ADMINS
+login on-failure log
+end

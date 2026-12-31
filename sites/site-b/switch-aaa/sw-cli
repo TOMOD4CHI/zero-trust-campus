@@ -1,0 +1,141 @@
+#!/usr/bin/python3 -I
+"""Command line of the Site B switch. TACACS+ decides every command and records it.
+If the server does not answer, only the local account may go on. Runs as root through sudo."""
+import hashlib, os, re, socket, struct, subprocess, sys, syslog
+
+SERVER, LOCAL, PORTS = ("10.1.60.30", 49), "secours", "/etc/sw-b/ports"
+KEY = open("/etc/sw-b/tacacs.key", "rb").read().strip()
+USER = os.environ.get("SUDO_USER", "")
+FROM = (os.environ.get("SSH_CONNECTION") or "console").split()[0]
+
+
+def pad(head, size):
+    out = last = b""
+    while len(out) < size:
+        last = hashlib.md5(head[4:8] + KEY + head[:1] + head[2:3] + last).digest()
+        out += last
+    return out[:size]
+
+
+def xor(data, head):
+    return bytes(a ^ b for a, b in zip(data, pad(head, len(data))))
+
+
+def exchange(kind, body):
+    """One request, one answer. Raises OSError when the server does not answer correctly."""
+    head = bytes([0xC0, kind, 1, 0]) + os.urandom(4) + struct.pack("!I", len(body))
+    with socket.create_connection(SERVER, 5) as s:
+        s.sendall(head + xor(body, head))
+        f = s.makefile("rb")
+        head = f.read(12)
+        if len(head) < 12:
+            raise OSError("connection closed")
+        size = struct.unpack("!I", head[8:])[0]
+        data = f.read(min(size, 65536))
+        if len(data) != size or size < 5:
+            raise OSError("short answer")
+        return xor(data, head)
+
+
+def request(prefix, args):
+    args = [a.encode() for a in args]
+    who = [USER.encode(), b"vty", FROM.encode()]
+    return (prefix + bytes([6, 15, 1, 1] + [len(w) for w in who] + [len(args)] + [len(a) for a in args])
+            + b"".join(who + args))
+
+
+def arguments(words):
+    if not words:
+        return ["service=shell", "cmd="]
+    return ["service=shell", "cmd=" + words[0]] + ["cmd-arg=" + w for w in words[1:]] + ["cmd-arg=<cr>"]
+
+
+def allowed(words):
+    try:
+        ok, how = exchange(2, request(b"", arguments(words)))[0] in (1, 2), "tacacs"
+    except OSError:
+        ok, how = USER == LOCAL, "server down, local"
+    syslog.syslog(f"{USER} from {FROM}: {' '.join(words) or 'login'}: {'permit' if ok else 'deny'} ({how})")
+    return ok
+
+
+def record(words):
+    try:
+        exchange(3, request(bytes([4]), ["task_id=" + str(os.getpid())] + arguments(words)))
+    except OSError:
+        pass  # already in the local log
+
+
+def host(*command):
+    """The bridge lives in the network of the EVE-NG VM, not in the one of this login service."""
+    r = subprocess.run(["/usr/bin/nsenter", "-t", "1", "-n", *command], capture_output=True, text=True)
+    return r.stdout + r.stderr
+
+
+def ports():
+    return dict(line.split() for line in open(PORTS) if line.strip())
+
+
+def show(words):
+    what = " ".join(words)
+    if what == "show version":
+        return "sw-b, Linux bridge, kernel " + os.uname().release
+    if what in ("show vlan", "show vlan brief"):
+        return host("bridge", "vlan", "show", "dev", "eth5") + "".join(
+            f"{name:6} {''.join(re.findall(r'^' + dev + r' +(.*)$', host('bridge', 'vlan', 'show', 'dev', dev), re.M))}\n"
+            for name, dev in ports().items())
+    if what == "show interfaces":
+        return "".join(f"{name:6} {host('ip', '-br', 'link', 'show', 'dev', dev)}" for name, dev in ports().items())
+    if what == "show mac address-table":
+        return "".join(host("bridge", "fdb", "show", "dev", dev, "dynamic") for dev in ports().values())
+    return "% Unknown command. Try: show version, show vlan brief, show interfaces, show mac address-table"
+
+
+def change(line, port):
+    vlan = re.fullmatch(r"switchport access vlan (10|15|20|30|40|50|80)", line)
+    if not port:
+        return "% Choose a port first: interface " + "|".join(ports())
+    if line in ("shutdown", "no shutdown"):
+        return host("ip", "link", "set", port, "down" if line == "shutdown" else "up")
+    if vlan:
+        for old in re.findall(r"(\d+) PVID", host("bridge", "vlan", "show", "dev", port)):
+            host("bridge", "vlan", "del", "dev", port, "vid", old)
+        return host("bridge", "vlan", "add", "dev", port, "vid", vlan[1], "pvid", "untagged")
+    return "% Unknown command. Try: switchport access vlan N, shutdown, no shutdown"
+
+
+def main():
+    if not USER or not allowed([]):
+        sys.exit("% Authorization failed")
+    print("Site B switch. Every command is checked and recorded.")
+    mode, port = "", None
+    while True:
+        try:
+            line = " ".join(input(f"sw-b{mode}# ").split())
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return
+        words = line.split(" ")
+        if not line:
+            continue
+        if not re.fullmatch(r"[a-z0-9/ -]{1,80}", line):
+            print("% Invalid input")
+        elif line in ("exit", "end"):
+            if not mode:
+                return
+            mode, port = ("(config)", None) if port and line == "exit" else ("", None)
+        elif not allowed(words):
+            print("Command authorization failed.")
+        else:
+            record(words)
+            if not mode and line == "configure terminal":
+                mode = "(config)"
+            elif not mode:
+                print(show(words).rstrip())
+            elif words[0] == "interface" and len(words) == 2 and words[1] in ports():
+                mode, port = "(config-if)", ports()[words[1]]
+            else:
+                print(change(line, port).rstrip() or "ok")
+
+
+main()

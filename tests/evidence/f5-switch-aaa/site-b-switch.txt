@@ -1,0 +1,27 @@
+31 December 2026, 00:18 UTC. Site B switch
+1. TACACS+ server on: rights it gives for each command
+   itadm01  show vlan brief        allowed
+   itadm01  show running-config    allowed
+   itadm01  configure terminal     allowed
+   noc01    show vlan brief        allowed
+   noc01    show running-config    refused
+   noc01    configure terminal     refused
+2. Server on, local account: must be refused
+   secours@10.2.10.2: Permission denied (keyboard-interactive).
+3. Server cut, local account: must open
+   Site B switch. Every command is checked and recorded.
+   sw-b# sw-b, Linux bridge, kernel 6.7.5-eveng-6-ksm+
+   sw-b# sw-b(config)# sw-b# 
+4. Server cut, itadm01: must be refused
+   itadm01@10.2.10.2: Permission denied (keyboard-interactive).
+5. Three wrong passwords, then the right one: must stay refused
+   secours@10.2.10.2: Permission denied (keyboard-interactive).
+   secours@10.2.10.2: Permission denied (keyboard-interactive).
+   secours@10.2.10.2: Permission denied (keyboard-interactive).
+   secours@10.2.10.2: Permission denied (keyboard-interactive).
+6. The right one again, 2 minutes later: must open
+   Site B switch. Every command is checked and recorded.
+   sw-b# sw-b, Linux bridge, kernel 6.7.5-eveng-6-ksm+
+   sw-b# 
+Server back:
+   itadm01  configure terminal     allowed
