@@ -1,5 +1,5 @@
-\tikzset{bx/.style={draw,align=center,font=\scriptsize,inner sep=3pt},
- fr/.style={draw,inner sep=6pt},ar/.style={-{Stealth[length=2mm]}}}
+\tikzset{bx/.style={draw=nuit,fill=fond,rounded corners=1.5pt,align=center,font=\scriptsize,inner sep=3pt},
+ fr/.style={draw=canal,dashed,rounded corners=3pt,inner sep=6pt},ar/.style={nuit,-{Stealth[length=2mm]}}}
 \newcommand{\figsites}{\begin{tikzpicture}
 \node[bx] (hub) at (6.4,5.2) {\tr{Hub WireGuard et passerelle C}{WireGuard hub and gateway C}\\\tr{PC portable, hors du campus}{laptop, outside the campus}};
 \node[bx] (gb) at (-5.6,3.1) {\tr{Passerelle B}{Gateway B}\\\tr{VM EVE-NG, hors du campus}{EVE-NG VM, outside the campus}};
@@ -43,4 +43,25 @@
 \draw[ar] (4.6,-4)--node[above]{\tr{état de tous les terminaux}{state of all devices}} node[below]{\tr{toutes les 2 secondes}{every 2 seconds}}(9,-4);
 \draw[ar] (13.4,-4.7)--node[above,align=center]{\tr{utilisateur, terminal,}{user, device,}\\\tr{adresse, application}{address, application}}(9,-4.7);
 \draw[ar,dashed] (9,-5.3)--node[above]{\tr{oui, ou non avec les raisons}{yes, or no with the reasons}} node[below]{\tr{à chaque requête}{on every request}}(13.4,-5.3);
+\end{tikzpicture}}
+
+\newcommand{\figcover}{\begin{tikzpicture}[every node/.style={font=\small\bfseries}]
+\foreach \x/\l/\s in {0/B/{\tr{Campus}{Campus}},5.2/A/{\tr{Serveurs}{Servers}},10.4/C/{\tr{Annexe}{Annex}}}{
+ \node[circle,draw=canal,line width=1.4pt,fill=fond,text=nuit,minimum size=1.9cm,align=center] (\l) at (\x,0) {\Large \l\\[-1pt]\scriptsize\mdseries \s};}
+\draw[canal,line width=1.4pt,dashed] (B)--node[above,text=nuit]{\scriptsize IPsec}(A) (A)--node[above,text=nuit]{\scriptsize IPsec}(C);
+\draw[canal,line width=1.4pt,dashed] (B) to[bend right=32] node[below,text=nuit]{\scriptsize IPsec} (C);
+\end{tikzpicture}}
+\newcommand{\figtrajet}{\begin{tikzpicture}[st/.style={bx,font=\small,minimum height=1.15cm,text width=2.7cm},nb/.style={circle,fill=canal,text=white,font=\scriptsize\bfseries,inner sep=1.6pt},lb/.style={font=\footnotesize,align=center}]
+\node[st] (pc) at (0,0) {\tr{\textbf{PC}\\avec certificat}{\textbf{PC}\\with certificate}};
+\node[st,fill=nuit,text=white] (en) at (6.4,0) {\textbf{Envoy}\\\tr{la seule porte}{the only door}};
+\node[st] (ap) at (12.8,0) {\textbf{Application}\\\tr{cours, finance...}{courses, finance...}};
+\node[st] (kc) at (0,3) {\textbf{Keycloak}\\\tr{qui es-tu ?}{who are you?}};
+\node[st] (op) at (6.4,3) {\textbf{OPA}\\\tr{oui ou non ?}{yes or no?}};
+\node[st] (co) at (12.8,3) {\tr{\textbf{Collecteur}\\santé des PC}{\textbf{Collector}\\health of the PCs}};
+\draw[ar] (pc)--node[nb]{1}node[lb,below=5pt]{\tr{clic}{click}}(en);
+\draw[ar] (pc)--node[nb]{2}node[lb,left=6pt]{\tr{mot de passe,\\code si besoin}{password,\\code if needed}}(kc);
+\draw[ar] ([xshift=-7mm]en.north)--node[nb]{3}node[lb,left=6pt]{\tr{utilisateur,\\PC, adresse}{user,\\PC, address}}([xshift=-7mm]op.south);
+\draw[ar] ([xshift=7mm]op.south)--node[nb]{4}node[lb,right=6pt]{\tr{oui, ou non\\avec la raison}{yes, or no\\with the reason}}([xshift=7mm]en.north);
+\draw[ar] (en)--node[nb]{5}node[lb,below=5pt]{\tr{si oui}{if yes}}(ap);
+\draw[ar,dashed] (co)--node[lb,above]{\tr{toutes les 2 s}{every 2 s}}(op);
 \end{tikzpicture}}

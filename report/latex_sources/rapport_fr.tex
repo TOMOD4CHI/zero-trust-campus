@@ -6,20 +6,44 @@
 \renewcommand{\excerptname}{Extrait}
 \newcommand{\tr}[2]{#1}
 \input{figures}
-\title{Architecture Zero Trust pour un campus universitaire\\[4pt]\large Conception, réalisation et validation}
-\author{Saif Benzina \and Ayoub Zneid \and Baha Hmida}
-\date{Décembre 2026}
+\renewcommand{\brefname}{En bref}
 \begin{document}
-\maketitle
-\tableofcontents
+\couverture{Architecture Zero Trust\\pour un campus universitaire}{Conception, réalisation et tests sur trois sites}%
+{Saif Benzina\\[3pt]Ayoub Zneid\\[3pt]Baha Hmida}{Décembre 2026}{Rapport de projet}
+
+\section*{Résumé}
+\addcontentsline{toc}{section}{Résumé}
+
+Dans un réseau classique, un utilisateur qui est « à l'intérieur » est considéré comme sûr. Notre projet fait le contraire : \textbf{personne n'est cru d'avance}. À chaque clic, le système vérifie qui est l'utilisateur, quel PC il utilise, d'où il vient et à quelle heure.
+
+Nous avons construit un campus de trois sites, installés chez les trois membres du groupe et reliés par des tunnels chiffrés. Keycloak gère les comptes, Envoy est la porte d'entrée unique, OPA décide, et un agent contrôle la santé des PC. Des routeurs VyOS séparent les groupes, et TACACS+ contrôle les administrateurs du réseau.
+
+Nous avons ensuite essayé de casser ce que nous avions construit. Voici les résultats principaux :
+
+\begin{itemize}
+\item \textbf{22 scénarios de test} : 15 joués sur les vraies machines, 6 en labo et 1 sur les règles seules.
+\item \textbf{Un PC révoqué} perd son accès en 1,4 seconde, même au milieu d'une session.
+\item \textbf{Un compte fermé} perd son accès en 3 minutes au plus.
+\item \textbf{Le contrôle coûte environ 3 ms} par requête.
+\item \textbf{La limite principale} : un attaquant qui est administrateur du PC peut mentir sur la santé de ce PC.
+\end{itemize}
+
+\clearpage
+\sommaire
 \clearpage
 
-\section{Un campus où le réseau ne donne aucun droit}\label{s:intro}
-\subsection{Du poste de confiance à la requête vérifiée}
+\section{Le projet : un réseau qui ne fait confiance à personne}\label{s:intro}
+\begin{bref}Trois sites, quatre couches de protection, et une seule porte pour les applications. Cette partie présente le problème, notre solution et le travail de chacun.\end{bref}
+\subsection{Le problème et l'idée}
 
-Une faculté veut moderniser un réseau que se partagent des étudiants, des enseignants, des invités, du personnel administratif et des administrateurs. Ses applications n'ont pas toutes la même valeur : un cours en ligne est bien moins sensible qu'un dossier de scolarité ou que la comptabilité. Or un réseau classique se protège surtout à l'entrée et considère ensuite comme sûr tout poste qui se trouve à l'intérieur. Un mot de passe volé, ou un PC infecté branché dans une salle, suffit alors pour circuler d'une machine à l'autre.
+Une faculté veut moderniser son réseau. Des étudiants, des enseignants, des invités, du personnel administratif et des administrateurs l'utilisent tous les jours. Ses applications n'ont pas la même importance : un cours en ligne est moins sensible qu'un dossier d'étudiant ou que la comptabilité. Un réseau classique protège surtout son entrée. Ensuite, il fait confiance à tous les PC qui sont à l'intérieur. Un mot de passe volé, ou un PC infecté branché dans une salle, suffit alors pour passer d'une machine à l'autre.
 
-Le modèle Zero Trust retire ce privilège. Chaque requête est vérifiée d'après l'identité et le rôle de l'utilisateur, l'état du terminal, et les conditions de la connexion (lieu, heure, force de l'authentification). Nous avons déployé cette architecture sur trois sites simulés, puis cherché à prouver qu'elle refuse ce qu'elle doit refuser. Le vocabulaire est celui du document NIST SP 800-207~\cite{nist}, et le tableau~\ref{t:nist} indique quel outil tient chaque rôle.
+Le modèle Zero Trust supprime cette confiance. Chaque requête est vérifiée : l'identité et le rôle de l'utilisateur, l'état de son PC, et le contexte (lieu, heure, type de connexion). La figure~\ref{f:trajet} montre le chemin d'une requête dans notre projet.
+
+\begin{figure}[htbp]\centering\resizebox{\linewidth}{!}{\figtrajet}
+\caption{Le chemin d'une requête, du clic à la réponse}\label{f:trajet}\end{figure}
+
+Nous utilisons le vocabulaire du document NIST SP 800-207~\cite{nist}. Le tableau~\ref{t:nist} montre quel outil joue chaque rôle.
 
 \begin{tbl}{Composants du modèle NIST et outils du projet}{t:nist}
 \begin{tabularx}{\linewidth}{P{4.6cm}P{3.6cm}L}\toprule
@@ -30,9 +54,9 @@ Policy Enforcement Point & Bloque ou laisse passer & Envoy pour les applications
 Policy Information Point & Fournit les faits & Keycloak, le collecteur de posture, l'autorité de certification, l'heure et l'adresse\\\bottomrule
 \end{tabularx}\end{tbl}
 
-\subsection{Trois domiciles, trois sites, quatre couches}
+\subsection{Trois sites et quatre couches}
 
-Le campus compte trois sites, un par membre du groupe, installés dans trois domiciles différents (figure~\ref{f:sites}). Des tunnels IPsec relient les trois routeurs deux à deux et passent à l'intérieur de WireGuard. Le tableau~\ref{t:sites} donne le contenu de chaque site.
+Le campus a trois sites, un par membre du groupe, dans trois maisons différentes (figure~\ref{f:sites}). Des tunnels IPsec relient les trois routeurs deux par deux. Ils passent à l'intérieur de WireGuard. Le tableau~\ref{t:sites} montre ce que contient chaque site.
 
 \begin{figure}[htbp]\centering\resizebox{\linewidth}{!}{\figsites}
 \caption{Les trois sites du campus et leurs passerelles}\label{f:sites}\end{figure}
@@ -45,7 +69,9 @@ B & Campus principal & Réseaux des utilisateurs, administrateurs IT, portail pu
 C & Annexe & Réseaux des utilisateurs et un vrai PC portable du personnel\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Quatre couches se superposent, et le tableau~\ref{t:couches} montre que seule la dernière autorise quelqu'un. WireGuard joue le rôle d'Internet. Aucun routeur du campus ne l'exécute : il est installé sur une passerelle extérieure, pour que le campus simulé ne touche jamais un vrai réseau domestique. Nous l'avons vérifié sur les vraies passerelles des sites A et B : à chaque fois, cinq pings du routeur vers la box y sont arrivés, le pare-feu les a tous jetés et aucun n'est sorti. La passerelle du site C sert aussi de hub. Tout le trafic entre les sites passe donc par elle, chiffré par IPsec, et la section~\ref{s:perf} explique ce que ce détour limite.
+Le projet a quatre couches, et seule la dernière donne un accès à quelqu'un (tableau~\ref{t:couches}). WireGuard joue le rôle d'Internet. Il n'est installé sur aucun routeur du campus, mais sur une passerelle à l'extérieur. Ainsi, le campus simulé ne touche jamais le vrai réseau de nos maisons.
+
+Nous l'avons vérifié aux sites A et B. Le routeur a envoyé cinq pings vers la box de la maison : les cinq sont arrivés à la passerelle, son pare-feu les a tous bloqués, et aucun n'est sorti. La passerelle du site C sert aussi de point central, le « hub ». Tout le trafic entre les sites passe donc par elle, déjà chiffré par IPsec. La section~\ref{s:perf} explique l'effet de ce détour sur la vitesse.
 
 \begin{tbl}{Ce que fait chaque couche, et ce qu'elle ne fait pas}{t:couches}
 \begin{tabularx}{\linewidth}{P{2.6cm}P{3.2cm}LP{3.3cm}}\toprule
@@ -56,9 +82,9 @@ Segmentation & VLAN et zones VyOS & Isole les groupes, refuse par défaut & Ne c
 Accès Zero Trust & Keycloak, OPA, Envoy, posture & Décide à chaque requête & Dépend d'OPA (section~\ref{s:menaces})\\\bottomrule
 \end{tabularx}\end{tbl}
 
-\subsection{Exigences et contrats partagés dans Git}
+\subsection{Ce que demande le cahier des charges}
 
-Le tableau~\ref{t:cdc} associe chaque demande du cahier des charges à notre réponse et à la section qui la justifie.
+Le tableau~\ref{t:cdc} donne notre réponse à chaque demande, et la section qui l'explique.
 
 \begin{tbl}{Réponses au cahier des charges}{t:cdc}
 \begin{tabularx}{\linewidth}{P{5cm}Lc}\toprule
@@ -66,21 +92,39 @@ Demande & Réponse & Section\\\midrule
 Authentification centralisée, cinq types d'utilisateurs & Keycloak, un rôle par type d'utilisateur ; TACACS+ pour les équipements & \ref{s:keycloak}, \ref{s:tacacs}\\
 Authentification forte pour les ressources sensibles & Mot de passe et code à usage unique pour les dossiers, la finance et la gestion du réseau & \ref{s:keycloak}\\
 Contrôle d'accès basé sur les rôles & Matrice d'accès lue par OPA, appliquée par Envoy & \ref{s:opa}, \ref{s:envoy}\\
-Identité, état du terminal et contexte & Certificat par terminal, agent de posture, zone et heure & \ref{s:opa}, \ref{s:terminaux}\\
+Identité, état du PC et contexte & Un certificat par PC, un agent de posture, la zone et l'heure & \ref{s:opa}, \ref{s:terminaux}\\
 Infrastructure segmentée et sécurisée & VLAN, pare-feu en refus par défaut, IPsec & \ref{s:reseau}\\
 Tests et scénarios de validation & 22 scénarios & \ref{s:tests}\\
 Analyse des performances et de la sécurité & Coût du contrôle d'accès, menaces, pannes et limites & \ref{s:cout}\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Le projet est dans un dépôt Git privé. Les adresses et les droits d'accès sont écrits une seule fois, dans \code{addressing-plan.yml} et \code{access-matrix.yml}, que les règles OPA lisent directement. Il n'y a donc pas de deuxième copie à tenir à jour. Chaque modification passait par une \emph{pull request} qui contenait la preuve du test, puis par des tests automatiques, dont les résultats figurent dans la section~\ref{s:auto}.
+\subsection{Notre méthode et le travail de chacun}\label{s:equipe}
 
-\section{Segmentation VyOS et tunnels IPsec}\label{s:reseau}
+Tout le projet est dans un dépôt Git. Les adresses et les droits d'accès sont écrits une seule fois, dans deux fichiers : \code{addressing-plan.yml} et \code{access-matrix.yml}. Les règles OPA lisent ces fichiers directement, donc il n'y a pas de deuxième copie à corriger. Pour chaque changement, nous avons suivi les mêmes étapes :
+\begin{enumerate}
+\item Travailler dans une branche séparée.
+\item Ouvrir une \emph{pull request} avec la preuve du test.
+\item Attendre les tests automatiques (section~\ref{s:auto}) et l'accord d'un autre membre.
+\end{enumerate}
 
-Chaque groupe d'utilisateurs a son VLAN, et les zones du pare-feu VyOS refusent par défaut ce qui passe d'un groupe à l'autre. Les routeurs des trois sites se rejoignent par IPsec, chiffré en AES-256-GCM. Deux preuves sont déjà disponibles dans la section~\ref{s:preuves} : un invité bloqué devant le réseau des étudiants, et une capture où aucune adresse du campus n'est lisible.
+Chaque membre était responsable d'un site et de quelques composants (tableau~\ref{t:equipe}). Les essais entre les sites ont été faits ensemble.
 
-\subsection{Une adresse qui dit le site et le groupe}\label{s:adressage}
+\begin{tbl}{Partie principale de chaque membre}{t:equipe}
+\begin{tabularx}{\linewidth}{P{2.8cm}P{1.4cm}L}\toprule
+Membre & Site & Composants\\\midrule
+Baha Hmida & A & Keycloak, Envoy, les cinq applications, DNS, serveur de journaux, installation du serveur TACACS+\\
+Ayoub Zneid & B & Tunnels IPsec, portail public, protections du \emph{switch} B, TACACS+ sur les équipements\\
+Saif Benzina & C & Règles OPA, certificats, agent et collecteur de posture, hub WireGuard, serveur de temps\\\bottomrule
+\end{tabularx}\end{tbl}
 
-Chaque sous-réseau s'écrit \code{10.}\emph{site}\code{.}\emph{VLAN}\code{.0/24}, avec le site A en 1, le site B en 2 et le site C en 3. La passerelle est toujours l'adresse \code{.1} de VyOS. L'adresse \code{10.2.20.10} se lit donc sans documentation : site B, VLAN 20, un étudiant. Le tableau~\ref{t:vlan} montre que chaque site n'a que les VLAN dont il a besoin. Les serveurs sont tous au site A, et le portail public est seul dans la DMZ du site B.
+\section{Le réseau : séparer, chiffrer, bloquer}\label{s:reseau}
+\begin{bref}Chaque groupe a son réseau. Le pare-feu refuse tout ce qui n'est pas écrit, et le trafic entre les sites est toujours chiffré.\end{bref}
+
+Chaque groupe d'utilisateurs a son VLAN. Les zones du pare-feu VyOS bloquent par défaut le trafic entre deux groupes. Les routeurs des trois sites sont reliés par IPsec, chiffré en AES-256-GCM. La section~\ref{s:preuves} montre deux preuves : un invité bloqué devant le réseau des étudiants, et une capture où aucune adresse du campus n'est lisible.
+
+\subsection{Le plan d'adressage}\label{s:adressage}
+
+Chaque sous-réseau s'écrit \code{10.}\emph{site}\code{.}\emph{VLAN}\code{.0/24}. Le site A a le numéro 1, le site B le numéro 2 et le site C le numéro 3. La passerelle est toujours l'adresse \code{.1} de VyOS. L'adresse \code{10.2.20.10} est donc facile à lire : site B, VLAN 20, un étudiant. Chaque site a seulement les VLAN dont il a besoin (tableau~\ref{t:vlan}). Tous les serveurs sont au site A, et le portail public est seul dans la DMZ du site B.
 
 \begin{tbl}{VLAN et zones de chaque site}{t:vlan}
 \begin{tabularx}{\linewidth}{P{1.2cm}P{2.6cm}Lccc}\toprule
@@ -97,11 +141,11 @@ VLAN & Zone & Contenu & Site A & Site B & Site C\\\midrule
 90 & \code{MON} & Journaux & Oui & -- & --\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Côté extérieur, chaque routeur a l'adresse \code{172.16.}\emph{site}\code{.2}. Les tunnels IPsec utilisent trois petits réseaux \code{/30} pris dans \code{10.255.0.0/24}, et WireGuard utilise \code{10.200.0.0/24}. Les réseaux de nos domiciles n'apparaissent nulle part dans ce plan.
+À l'extérieur, chaque routeur a l'adresse \code{172.16.}\emph{site}\code{.2}. Les tunnels IPsec utilisent trois petits réseaux \code{/30} pris dans \code{10.255.0.0/24}, et WireGuard utilise \code{10.200.0.0/24}. Les réseaux de nos maisons ne sont pas dans ce plan.
 
-\subsection{Tout est refusé, sauf ce qui est écrit}\label{s:zones}
+\subsection{Le pare-feu : tout est refusé, sauf ce qui est écrit}\label{s:zones}
 
-Dans VyOS, chaque VLAN forme une zone. Entre deux zones, un paquet passe seulement si une règle écrite pour ce couple l'autorise. Sinon, il est jeté et noté dans le journal. L'extrait~\ref{l:zones} montre le cas des invités du site B : la zone refuse tout, puis une seule règle leur ouvre le portail public, en HTTPS.
+Dans VyOS, chaque VLAN est une zone. Un paquet passe d'une zone à l'autre seulement si une règle l'autorise. Sinon, il est bloqué et noté dans le journal. L'extrait~\ref{l:zones} montre le cas des invités du site B : la zone refuse tout, puis une seule règle ouvre le portail public, en HTTPS.
 
 \begin{excerpt}
 \caption{Zones de VyOS-B : refus par défaut, puis une seule ouverture}\label{l:zones}
@@ -120,7 +164,7 @@ set firewall zone DMZ from GUESTS firewall name 'GUESTS-DMZ'
 \end{verbatim}
 \end{excerpt}
 
-La première ligne laisse revenir les réponses aux connexions déjà acceptées. Sans elle, il faudrait ouvrir aussi le sens du retour. Aucune ligne ne relie \code{GUESTS} à la zone des tunnels : un invité ne peut donc joindre ni le site A ni le site C. Les étudiants, les enseignants et le personnel n'atteignent au site A que quatre services (tableau~\ref{t:ouvertures}). Les applications n'y figurent pas, ce qui oblige à passer par Envoy.
+La première ligne laisse passer les réponses des connexions déjà acceptées. Sans elle, il faudrait aussi une règle pour le retour. Aucune ligne ne relie \code{GUESTS} à la zone des tunnels : un invité ne peut donc joindre ni le site A ni le site C. Les étudiants, les enseignants et le personnel peuvent joindre seulement quatre services du site A (tableau~\ref{t:ouvertures}). Les applications ne sont pas dans cette liste : tout le monde doit passer par Envoy.
 
 \begin{tbl}{Ouvertures du site B vers les autres zones}{t:ouvertures}
 \begin{tabularx}{\linewidth}{P{4.4cm}LP{4.6cm}}\toprule
@@ -131,27 +175,29 @@ Routeur et \emph{switch} & TACACS+, journaux et serveur de temps du site A & TCP
 Invités & Portail public & TCP 443\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Nous avons vérifié ces ouvertures en labo, avec 28 essais faits avant et après le chargement des règles : 12 étaient conformes avant, 28 après. Le 30 décembre, un vrai PC placé dans le VLAN des invités a ouvert \code{https://portal.campus.internal} avec un certificat signé par notre autorité. Ses essais en SSH vers le portail, le routeur et un PC d'administrateur ont été jetés et notés par VyOS-B.
+Nous avons testé ces règles en labo avec 28 essais, avant et après leur chargement. Avant, 12 essais donnaient le bon résultat ; après, les 28 étaient bons.
 
-\subsection{IPsec entre les routeurs, WireGuard entre les domiciles}\label{s:ipsec}
+Le 30 décembre, un vrai PC placé dans le VLAN des invités a ouvert le portail \code{portal.campus.internal} en HTTPS, avec un certificat signé par notre autorité. Il a aussi essayé SSH vers le portail, le routeur et le PC d'un administrateur. VyOS-B a bloqué et noté tous ces essais.
 
-Les trois sites tournent sur trois PC, dans trois domiciles. Il faut donc deux tunnels l'un dans l'autre. WireGuard remplace la liaison d'un opérateur : il relie les trois PC à travers Internet. IPsec, à l'intérieur, appartient au campus : il va de routeur à routeur et protégerait le trafic de la même façon sur une vraie liaison louée. Le tableau~\ref{t:ipsec} donne ses réglages, identiques sur les trois routeurs.
+\subsection{Deux tunnels : WireGuard et IPsec}\label{s:ipsec}
+
+Les trois sites tournent sur trois PC, dans trois maisons. Nous avons donc deux tunnels, l'un dans l'autre. WireGuard remplace la ligne d'un opérateur : il relie les trois PC à travers Internet. IPsec est à l'intérieur et appartient au campus : il va d'un routeur à l'autre. Avec une vraie ligne d'opérateur, il protégerait le trafic de la même façon. Le tableau~\ref{t:ipsec} donne ses réglages, les mêmes sur les trois routeurs.
 
 \begin{tbl}{Paramètres des tunnels IPsec}{t:ipsec}
 \begin{tabularx}{\linewidth}{P{4.2cm}P{4.6cm}L}\toprule
 Paramètre & Valeur & Raison\\\midrule
 Échange de clés & IKEv2 & Version actuelle du protocole\\
-Chiffrement & AES-256-GCM & Chiffre et contrôle l'intégrité en une fois\\
+Chiffrement & AES-256-GCM & Chiffre et vérifie que rien n'a changé, en une fois\\
 Groupe Diffie-Hellman & 19, courbe elliptique 256 bits & Clés courtes pour une bonne sécurité\\
 PFS & Oui, groupe 19 & Une clé volée n'ouvre pas les échanges passés\\
-Authentification & Clé partagée, une par liaison & Une clé perdue n'expose qu'une liaison\\
+Authentification & Clé partagée, une par liaison & Une clé perdue ne touche qu'une liaison\\
 Interface & VTI, MTU de 1350 octets & Le pare-feu voit une zone \code{VPN}, et les paquets ne sont pas découpés\\
 Panne d'un voisin & Contrôle toutes les 15 secondes, puis relance & Le tunnel revient sans intervention\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Les deux routeurs d'une liaison ont le droit d'ouvrir le tunnel. Au début, un seul l'avait, et le tunnel restait fermé quand l'autre redémarrait. Si IPsec tombe, rien ne passe en clair : l'interface VTI disparaît avec lui, et le pare-feu n'accepte vers l'extérieur que des pings et IPsec.
+Les deux routeurs d'une liaison peuvent ouvrir le tunnel. Au début, un seul pouvait le faire, et le tunnel restait fermé quand l'autre redémarrait. Si IPsec tombe, rien ne passe en clair : l'interface du tunnel disparaît, et le pare-feu accepte vers l'extérieur seulement des pings et IPsec.
 
-Aux sites A et B, WireGuard tourne sur la machine virtuelle EVE-NG, qui sert de passerelle. Au site C, il tourne sur le PC portable, qui est aussi le point central : les deux autres se connectent à lui. Notre premier essai plaçait WireGuard dans Windows. Il a montré que le relais de paquets de Windows laissait aussi entrer les autres PC dans le réseau du domicile. La passerelle Linux a donc son propre pare-feu, chargé avant l'ouverture du tunnel (extrait~\ref{l:passerelle}).
+Aux sites A et B, WireGuard tourne sur la machine virtuelle EVE-NG, qui sert de passerelle. Au site C, il tourne sur le PC portable, qui est aussi le hub : les deux autres sites se connectent à lui. Notre premier essai utilisait WireGuard dans Windows. Mais le relais de paquets de Windows laissait aussi les autres PC entrer dans le réseau de la maison. Nous avons donc choisi une passerelle Linux avec son propre pare-feu, chargé avant l'ouverture du tunnel (extrait~\ref{l:passerelle}).
 
 \begin{excerpt}
 \caption{Pare-feu de la passerelle WireGuard, abrégé}\label{l:passerelle}
@@ -170,24 +216,24 @@ chain ipsec_only {
 \end{verbatim}
 \end{excerpt}
 
-Le routeur et les autres sites n'échangent que des pings et de l'IPsec, et tout le reste est compté puis jeté. Aux sites A et B, cinq pings envoyés par VyOS vers la box du domicile ont atteint la passerelle, et aucun n'en est sorti.
+Seuls les pings et IPsec passent entre le routeur et les autres sites. Tout le reste est compté, puis bloqué.
 
-\subsection{Le switch protège les voisins d'un même VLAN}\label{s:switch}
+\subsection{Le switch protège les PC d'un même VLAN}\label{s:switch}
 
-Deux PC d'un même VLAN échangent leurs trames sans passer par le routeur : VyOS ne peut donc pas les protéger l'un de l'autre. C'est le rôle du \emph{switch}. Le 27 décembre, nous avons chargé trois protections sur celui du site C, une image Cisco simulée dans EVE-NG, et attaqué deux d'entre elles (tableau~\ref{t:switch}).
+Deux PC du même VLAN se parlent sans passer par le routeur. VyOS ne peut donc pas les protéger l'un de l'autre : c'est le travail du \emph{switch}. Le 27 décembre, nous avons chargé trois protections sur celui du site C, une image Cisco simulée dans EVE-NG. Nous avons ensuite attaqué deux de ces protections (tableau~\ref{t:switch}).
 
 \begin{tbl}{Protections du switch du site C}{t:switch}
 \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{.2\linewidth}LL}\toprule
 Protection & Ce qu'elle empêche & Essai\\\midrule
 \emph{Port security} & Brancher un autre PC sur un port connu & Carte inconnue : ping sans réponse, 3 violations comptées\\
-\emph{DHCP snooping} & Un PC qui se fait passer pour le serveur DHCP & Fausse offre reçue par VyOS-C avant, rejetée par le \emph{switch} après\\
+\emph{DHCP snooping} & Un PC qui se fait passer pour le serveur DHCP & Avant, VyOS-C recevait la fausse offre ; après, le \emph{switch} la bloque\\
 Durcissement des VLAN & Passer dans un autre VLAN par le \emph{trunk} & Réglage relu : VLAN natif 999 inutilisé, négociation coupée\\\bottomrule
 \end{tabularx}\end{tbl}
 
 \begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{img/dhcp-snooping.png}
 \caption{Le switch du site C rejette la fausse offre DHCP}\label{f:dhcp}\end{figure}
 
-Le \emph{switch} du site A, une image Cisco lui aussi, a reçu les mêmes protections le même jour, réglées pour deux machines par port : le serveur et VyOS-A. Il est le seul administré par SSH, et il a donc une protection de plus, \code{login block-for}. Le tableau~\ref{t:switcha} donne l'essai fait pour chacune.
+Le \emph{switch} du site A est aussi une image Cisco. Il a reçu les mêmes protections le même jour, avec deux machines permises par port : le serveur et VyOS-A. Comme on l'administre par SSH, il a une protection de plus, \code{login block-for}, contre les mots de passe essayés en série. Le tableau~\ref{t:switcha} donne le test de chaque protection.
 
 \begin{tbl}{Essais contre le \emph{switch} du site A, le 27 décembre 2026}{t:switcha}
 \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{.2\linewidth}LL}\toprule
@@ -197,9 +243,9 @@ Protection & Attaque & Ce que montre le \emph{switch}\\\midrule
 \code{login block-for} & Plusieurs mauvais mots de passe de suite en SSH & Connexions fermées pendant 120 secondes, sauf pour les administrateurs\\\bottomrule
 \end{tabularx}\end{tbl}
 
-La liste d'exceptions de \code{login block-for} évite un effet pervers : sans elle, un attaquant pourrait se tromper exprès pour empêcher les administrateurs d'entrer. La protection du site A reste partielle, car ses serveurs partagent aussi des réseaux VMware. Le \emph{switch} ne contrôle que les trames qui le traversent.
+La commande \code{login block-for} a une liste d'exceptions pour les administrateurs. Sans cette liste, un attaquant pourrait se tromper exprès pour les empêcher d'entrer. Au site A, la protection reste partielle : les serveurs partagent aussi des réseaux VMware, et le \emph{switch} contrôle seulement le trafic qui le traverse.
 
-Au site B, un pont Linux de la VM EVE-NG tient le rôle du \emph{switch}, et des règles \code{nftables} y remplacent les commandes Cisco. Le 30 décembre, nous avons lancé les mêmes attaques depuis le vrai PC étudiant, sans puis avec les protections, en comptant les trames arrivées sur le port du routeur (tableau~\ref{t:switchb}).
+Au site B, nous n'avons pas de \emph{switch} Cisco. Un pont Linux dans la VM EVE-NG joue ce rôle, et des règles \code{nftables} remplacent les commandes Cisco. Le 30 décembre, nous avons lancé les mêmes attaques depuis le vrai PC étudiant, sans puis avec les protections. Nous avons compté les trames arrivées au routeur (tableau~\ref{t:switchb}).
 
 \begin{tbl}{Trames d'attaque arrivées au routeur du site B, le 30 décembre 2026}{t:switchb}
 \begin{tabularx}{\linewidth}{LP{2.6cm}P{2.6cm}}\toprule
@@ -210,14 +256,28 @@ Trame marquée VLAN 20 par le PC & 2 & 0\\
 Trame marquée VLAN 40 par le PC & 0 & 0\\\bottomrule
 \end{tabularx}\end{tbl}
 
-La dernière ligne vaut 0 dès le départ, car le port de l'étudiant n'appartient pas au VLAN 40. Pendant l'essai, les PC normaux joignaient toujours leur routeur. Ces règles disparaissent au redémarrage du labo, et il faut alors relancer le script.
+La dernière ligne est à 0 dès le début, car le port de l'étudiant n'appartient pas au VLAN 40. Pendant l'essai, les PC normaux pouvaient toujours joindre leur routeur. Ces règles disparaissent quand le labo redémarre : il faut alors relancer le script.
 
 \begin{figure}[htbp]\centering\includegraphics[width=.8\linewidth]{img/switch-site-b.png}
 \caption{Attaques contre le \emph{switch} du site B, et paquets jetés}\label{f:switchb}\end{figure}
 
-\section{Comptes et second facteur dans Keycloak}\label{s:keycloak}
+\subsection{Les mêmes noms et la même heure partout}\label{s:dnsntp}
 
-Keycloak est le seul endroit du campus où l'on saisit un mot de passe. Il vérifie l'identité, demande un code quand l'application est sensible, puis signe un jeton que les autres composants savent contrôler. Il ne dit jamais si l'accès est accordé : cette décision revient à OPA (section~\ref{s:opa}).
+Deux petits services du site A aident tous les autres (tableau~\ref{t:services}). Ils sont simples, mais tout le campus en dépend.
+
+\begin{tbl}{Services communs du campus}{t:services}
+\begin{tabularx}{\linewidth}{P{2.2cm}P{3.3cm}L}\toprule
+Service & Adresse & Rôle\\\midrule
+DNS & \code{10.1.60.53} (dnsmasq) & Donne l'adresse des noms en \code{campus.internal}. Il refuse tous les autres noms\\
+Heure (NTP) & \code{10.1.60.123} (chrony) & Donne la même heure aux serveurs, aux routeurs et aux PC\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Le DNS envoie les cinq applications et la page de connexion vers une seule adresse, celle d'Envoy. L'heure est importante pour la sécurité : un jeton est valable 3 minutes et un rapport de santé 5 minutes. Avec une mauvaise horloge, le système pourrait refuser un bon jeton ou accepter un vieux rapport. Les invités n'ont accès à aucun de ces deux services.
+
+\section{Les comptes : Keycloak et le deuxième facteur}\label{s:keycloak}
+\begin{bref}Un seul endroit pour se connecter. Un mot de passe suffit pour les cours ; il faut aussi un code sur le téléphone pour les données sensibles.\end{bref}
+
+Keycloak est le seul endroit du campus où l'on tape un mot de passe. Il vérifie l'identité, demande un code si l'application est sensible, puis signe un jeton. Les autres composants savent vérifier ce jeton. Keycloak ne dit jamais si l'accès est accordé : c'est OPA qui décide (section~\ref{s:opa}).
 
 \subsection{Cinq rôles et deux niveaux de connexion}
 
@@ -233,7 +293,13 @@ Personnel administratif & \code{ADMIN\_STAFF} & \code{admin01}\\
 Administrateurs IT & \code{IT\_ADMIN} & \code{itadm01}\\\bottomrule
 \end{tabularx}\end{tbl}
 
-La connexion a deux niveaux. Le niveau \code{silver} correspond au mot de passe, et le niveau \code{gold} ajoute un code à usage unique, calculé par une application sur le téléphone. À sa première demande de code, l'utilisateur enregistre son téléphone en scannant une image. Les applications sont réparties entre deux clients OIDC~\cite{oidc} : \code{campus-std} pour les cours, et \code{campus-high} pour les dossiers, la finance et la gestion du réseau. Keycloak refuse au second tout niveau inférieur à \code{gold} (extrait~\ref{l:realm}). Un étudiant qui consulte ses cours ne tape donc jamais de code, et un membre du personnel n'en tape un qu'au moment d'ouvrir une application sensible.
+La connexion a deux niveaux :
+\begin{itemize}
+\item \code{silver} : le mot de passe seul ;
+\item \code{gold} : le mot de passe et un code à usage unique, donné par une application sur le téléphone. La première fois, l'utilisateur enregistre son téléphone en scannant une image.
+\end{itemize}
+
+Les applications sont partagées entre deux clients OIDC~\cite{oidc}. \code{campus-std} sert pour les cours. \code{campus-high} sert pour les dossiers, la finance et la gestion du réseau, et il exige le niveau \code{gold} (extrait~\ref{l:realm}). Un étudiant qui lit ses cours ne tape donc jamais de code. Un membre du personnel tape un code seulement quand il ouvre une application sensible.
 
 \begin{excerpt}
 \caption{Réglages du realm et des deux clients (\texttt{campus-realm.json})}\label{l:realm}
@@ -247,9 +313,9 @@ campus-high:  "default.acr.values": "gold",  "minimum.acr.value": "gold"
 \end{verbatim}
 \end{excerpt}
 
-Les deux clients utilisent le flux \emph{Authorization Code} avec PKCE~\cite{pkce}. L'autre méthode, où l'application reçoit elle-même le mot de passe, est désactivée. Les secrets des clients sont tirés au hasard à l'installation et restent sur le serveur, jamais dans Git. Enfin, la console d'administration n'est pas ouverte aux utilisateurs : Envoy répond 403 aux adresses \code{/admin} et \code{/realms/master}, et il faut un tunnel SSH vers le serveur pour y accéder.
+Les deux clients utilisent la méthode \emph{Authorization Code} avec PKCE~\cite{pkce} : l'application ne voit jamais le mot de passe. L'autre méthode, où elle le reçoit, est désactivée. Les secrets des clients sont créés au hasard pendant l'installation et restent sur le serveur, jamais dans Git. Enfin, la console d'administration est fermée aux utilisateurs : Envoy répond 403 aux adresses \code{/admin} et \code{/realms/master}. Pour l'ouvrir, il faut un tunnel SSH vers le serveur.
 
-\subsection{Un jeton de 3 minutes pour décrire l'utilisateur}
+\subsection{Un jeton valable 3 minutes}
 
 Après la connexion, Keycloak signe un jeton JWT. L'extrait~\ref{l:jeton} montre les champs utiles de celui de \code{stu01} lors d'un essai. OPA lit le nom (\code{preferred\_username}), le rôle, le niveau de connexion (\code{acr}) et le numéro d'étudiant. Envoy contrôle l'émetteur, le destinataire (\code{aud}), la signature et la date de fin.
 
@@ -263,13 +329,13 @@ Après la connexion, Keycloak signe un jeton JWT. L'extrait~\ref{l:jeton} montre
 \end{verbatim}
 \end{excerpt}
 
-Le numéro d'étudiant vient de Keycloak et se trouve dans la partie signée. L'étudiant ne peut donc pas le changer pour lire le dossier d'un autre. De même, un jeton émis pour les cours ne sert pas à la finance, puisque son destinataire n'est pas le même.
+Le numéro d'étudiant vient de Keycloak et il est signé. L'étudiant ne peut donc pas le changer pour lire le dossier d'un autre. De la même façon, un jeton donné pour les cours ne marche pas pour la finance, car son destinataire (\code{aud}) est différent.
 
-La durée de 180 secondes est un compromis. Un jeton signé reste valable jusqu'à sa fin, même si le compte vient d'être fermé. Plus il est court, plus ce délai est faible, mais plus Envoy sollicite Keycloak pour le renouveler. Ce renouvellement est invisible pour l'utilisateur tant que sa session existe, et elle s'arrête après 30 minutes sans activité.
+Pourquoi 180 secondes ? Un jeton signé reste valable jusqu'à sa fin, même si le compte vient d'être fermé. Un jeton court réduit ce délai, mais Envoy doit le renouveler plus souvent. L'utilisateur ne voit pas ce renouvellement tant que sa session est ouverte. La session s'arrête après 30 minutes sans activité.
 
-\subsection{13 parcours de connexion sur 13}
+\subsection{Test : 13 parcours de connexion}
 
-Les tests automatiques de la section~\ref{s:auto} remplacent Keycloak par des jetons signés sur place. Il manquait donc la vraie connexion. Nous avons lancé ensemble Keycloak, Envoy, OPA, le collecteur et les cinq applications sur une machine de test, avec les fichiers du projet et des certificats jetables. Un programme remplissait les formulaires comme un navigateur, code compris. Le tableau~\ref{t:cas} donne les 13 parcours, rejoués le 27 décembre 2026 à 19~h~34, avec la raison lue sur la page 403.
+Les tests automatiques de la section~\ref{s:auto} n'utilisent pas Keycloak : ils signent eux-mêmes leurs jetons. Il fallait donc aussi tester la vraie connexion. Nous avons lancé Keycloak, Envoy, OPA, le collecteur et les cinq applications sur une machine de test, avec les fichiers du projet. Un programme remplissait les pages comme un navigateur, code compris. Le tableau~\ref{t:cas} donne les 13 parcours, joués le 27 décembre 2026 à 19~h~34.
 
 \begin{tbl}{Les 13 parcours de connexion et leur résultat, tous conformes}{t:cas}
 \begin{tabularx}{\linewidth}{rLP{2.6cm}P{3.5cm}}\toprule
@@ -289,13 +355,13 @@ N\textsuperscript{o} & Parcours & Saisie demandée & Résultat\\\midrule
 13 & Pare-feu remis, clic suivant & Aucune & 200\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Les lignes 1 à 4 montrent la montée de niveau : une seule session, et un code demandé seulement pour le dossier. Les lignes 5, 9 et 11 rappellent qu'une connexion réussie ne suffit pas, car le mot de passe et le code y étaient bons.
+Les lignes 1 à 4 montrent une seule session : le code est demandé seulement pour le dossier. Dans les lignes 5, 9 et 11, le mot de passe et le code étaient bons, mais l'accès est refusé quand même. Se connecter ne suffit pas.
 
-Le blocage des essais répétés a été vérifié à part. Après cinq mauvais mots de passe, espacés de trois secondes, le bon mot de passe de \code{prof01} a été refusé lui aussi. Il a été accepté de nouveau 65 secondes plus tard, la première attente étant de 60 secondes.
+Nous avons aussi testé le blocage des mauvais mots de passe. Après cinq erreurs, espacées de trois secondes, même le bon mot de passe de \code{prof01} a été refusé. Il a marché de nouveau 65 secondes plus tard, car la première attente est de 60 secondes.
 
-\subsection{Compte désactivé : accès perdu en 57 à 175 secondes}\label{s:desactive}
+\subsection{Test : fermer un compte}\label{s:desactive}
 
-Le scénario 11 mesure le délai entre la fermeture d'un compte et la perte réelle de l'accès. \code{stu02} demandait la page des cours toutes les secondes, et nous avons désactivé son compte à trois moments de la vie du jeton (tableau~\ref{t:desactive}).
+Le scénario 11 répond à une question simple : si on ferme un compte, combien de temps l'utilisateur garde-t-il son accès ? \code{stu02} demandait la page des cours toutes les secondes. Nous avons fermé son compte à trois moments différents de la vie du jeton (tableau~\ref{t:desactive}).
 
 \begin{tbl}{Délai de refus après la désactivation de \code{stu02}, en labo}{t:desactive}
 \begin{tabular}{ccc}\toprule
@@ -305,30 +371,31 @@ Le scénario 11 mesure le délai entre la fermeture d'un compte et la perte rée
 122 s & 57 s & 179 s\\\bottomrule
 \end{tabular}\end{tbl}
 
-Nous avons ensuite refait l'essai sur le vrai serveur du site A, le 27 décembre à 20~h~18, avec un navigateur rechargé à la main. \code{stu02} a perdu l'accès après 170 secondes, et 31 pages s'étaient encore ouvertes entre-temps.
+Nous avons refait l'essai sur le vrai serveur du site A, le 27 décembre à 20~h~18, avec un navigateur rechargé à la main. \code{stu02} a perdu l'accès après 170 secondes. Entre-temps, 31 pages s'étaient encore ouvertes.
 
-En labo, le total reste proche de 180 secondes. Le délai dépend donc seulement de ce qu'il restait à vivre au jeton. À sa fin, Envoy demande un renouvellement, et Keycloak le refuse avec la raison \code{User disabled}. L'utilisateur revient à la page de connexion, qui rejette aussi son bon mot de passe. Pour une urgence, révoquer le terminal agit bien plus vite (section~\ref{s:limites}).
+En labo, le total est toujours proche de 180 secondes : le délai dépend seulement du temps qui reste au jeton. À la fin du jeton, Envoy demande un nouveau jeton et Keycloak refuse avec la raison \code{User disabled}. L'utilisateur revient à la page de connexion, qui refuse aussi son bon mot de passe. En cas d'urgence, il vaut mieux révoquer le PC : c'est beaucoup plus rapide (section~\ref{s:limites}).
 
-\section{La décision d'accès dans OPA}\label{s:opa}
-\subsection{D'Envoy à OPA, à chaque requête}
+\section{La décision : OPA dit oui ou non}\label{s:opa}
+\begin{bref}OPA est le cerveau du système. Il compare chaque requête avec une table de droits. Si une information manque, la réponse est non.\end{bref}
+\subsection{Cinq étapes à chaque requête}
 
-Une requête vers une application protégée suit toujours le même parcours :
+Une requête vers une application suit toujours les mêmes étapes :
 \begin{enumerate}
 \item Le navigateur envoie la requête à Envoy, avec le certificat du terminal.
 \item Envoy vérifie que ce certificat vient de notre autorité, puis contrôle la signature et la date du jeton de l'utilisateur.
 \item Envoy décrit la requête à OPA et attend sa réponse.
-\item OPA compare cette description avec les faits qu'il possède, puis répond oui, ou non avec les raisons.
+\item OPA compare avec ce qu'il sait, puis répond oui, ou non avec les raisons.
 \item Envoy transmet la requête à l'application ou renvoie une page 403.
 \end{enumerate}
 
-La figure~\ref{f:opa} détaille l'étape 4. Comme la vérification a lieu à chaque requête, un terminal qui devient dangereux en cours de session perd son accès au clic suivant, ce que vérifie le scénario 8 du tableau~\ref{t:scenarios}.
+La figure~\ref{f:opa} montre le détail de l'étape 4. Cette vérification a lieu à chaque requête. Si un PC devient dangereux pendant une session, il perd donc son accès au clic suivant (scénario 8 du tableau~\ref{t:scenarios}).
 
 \begin{figure}[htbp]\centering\figopa
 \caption{Les vérifications faites par OPA}\label{f:opa}\end{figure}
 
-\subsection{La matrice d'accès, hors du code}
+\subsection{La table des droits}
 
-Les droits se trouvent dans un fichier que l'on peut relire sans savoir programmer. L'extrait~\ref{l:yaml} montre la ligne de la finance, la plus exigeante. Le fichier \code{campus.rego}, écrit en Rego, le langage d'OPA, sait seulement comment vérifier un rôle, une zone ou une heure. Changer un droit revient à modifier une ligne de la matrice.
+Les droits sont dans un fichier facile à lire, même sans savoir programmer. L'extrait~\ref{l:yaml} montre la ligne de la finance, la plus stricte. Le fichier \code{campus.rego} est écrit en Rego, le langage d'OPA. Il sait comment vérifier un rôle, une zone ou une heure, mais il ne contient pas les droits. Pour changer un droit, on change une seule ligne de la table.
 
 \begin{excerpt}
 \caption{Droits de la finance dans \texttt{access-matrix.yml}}\label{l:yaml}
@@ -338,7 +405,12 @@ finance:  {client: campus-high, roles: [ADMIN_STAFF], level: 2,
 \end{verbatim}
 \end{excerpt}
 
-Le tableau~\ref{t:matrice} résume la matrice. Un terminal est \emph{enregistré} quand son certificat est connu et n'est ni révoqué ni signalé. Il est \emph{conforme} si, en plus, il appartient à cet utilisateur, qu'il est en bonne santé et que son dernier rapport date de moins de 5 minutes. Un étudiant lit donc ses cours depuis un poste simplement connu, tandis que la finance demande toutes les conditions à la fois. L'invité, lui, n'atteint que le portail public.
+Le tableau~\ref{t:matrice} résume les droits. Pour un PC, il y a deux niveaux :
+\begin{itemize}
+\item \emph{enregistré} : son certificat est connu, et il n'est ni révoqué ni signalé ;
+\item \emph{conforme} : en plus, il appartient à cet utilisateur, il est en bonne santé, et son dernier rapport a moins de 5 minutes.
+\end{itemize}
+Un étudiant peut donc lire ses cours sur un PC simplement enregistré. La finance demande toutes les conditions en même temps. L'invité peut ouvrir seulement le portail public.
 
 \begin{tbl}{Conditions d'accès à chaque application}{t:matrice}
 \begin{tabularx}{\linewidth}{P{2.7cm}P{2.7cm}P{2.7cm}P{2cm}L}\toprule
@@ -351,9 +423,9 @@ Finance & Personnel administratif & Mot de passe et code & Conforme & Zone du pe
 Gestion du réseau & Administrateur IT & Mot de passe et code & Conforme & Zone des administrateurs\\\bottomrule
 \end{tabularx}\end{tbl}
 
-\subsection{Refuser quand une donnée manque}
+\subsection{Le piège des données qui manquent}
 
-En Rego, une valeur absente n'est pas fausse, elle est indéfinie, et une règle qui la lit directement ne s'applique pas~\cite{opa}. Le piège est là : une règle de refus écrite de façon naturelle reste muette quand le champ manque. Le tableau~\ref{t:revoked} compare les deux écritures possibles pour un terminal dont le champ \code{revoked} a disparu.
+En Rego, une valeur qui manque n'est pas « fausse » : elle est indéfinie, et la règle qui la lit ne s'applique pas~\cite{opa}. C'est un piège. Une règle de refus écrite de façon naturelle ne fait rien quand le champ manque. Le tableau~\ref{t:revoked} compare deux façons d'écrire la même règle, pour un PC dont le champ \code{revoked} a disparu.
 
 \begin{tbl}{Effet d'un champ \code{revoked} absent selon l'écriture de la règle}{t:revoked}
 \begin{tabular}{ll}\toprule
@@ -362,7 +434,7 @@ Refuser si \code{revoked} est vrai & Accepté, c'est une faille\\
 Refuser sauf si \code{revoked} vaut exactement faux & Refusé\\\bottomrule
 \end{tabular}\end{tbl}
 
-Nous utilisons partout la deuxième forme, visible dans l'extrait~\ref{l:rego}. Une requête vide, un champ manquant ou des données perdues mènent ainsi à un refus.
+Nous utilisons partout la deuxième forme (extrait~\ref{l:rego}). Une requête vide, un champ qui manque ou des données perdues donnent donc toujours un refus.
 
 \begin{excerpt}
 \caption{Contrôle du terminal dans \texttt{campus.rego}}\label{l:rego}
@@ -377,11 +449,11 @@ device_problems(rule) := found if {
 \end{verbatim}
 \end{excerpt}
 
-La matrice pose le même problème. Écrire \code{zone} au lieu de \code{zones} supprimerait la restriction sans aucun message, et les règles refusent donc tout champ inconnu. Quant à une panne d'OPA, Envoy attend une seconde au plus avant de refuser ; le scénario 13 confirme que tout renvoie alors 403.
+La table des droits a le même problème. Écrire \code{zone} au lieu de \code{zones} supprimerait la restriction sans aucun message. Les règles refusent donc tout champ inconnu. Et si OPA tombe en panne, Envoy attend une seconde au plus, puis refuse : le scénario 13 le confirme.
 
-\subsection{Raisons de refus et contournements bloqués}
+\subsection{Un refus donne toujours sa raison}
 
-OPA ne s'arrête pas au premier problème. Il renvoie toutes les raisons du tableau~\ref{t:raisons} qui s'appliquent, sur la page 403 et dans les journaux. Les tests en profitent, car ils contrôlent la raison exacte et ne confondent pas un refus voulu avec une autre erreur.
+OPA ne s'arrête pas au premier problème. Il donne toutes les raisons du refus, sur la page 403 et dans les journaux (tableau~\ref{t:raisons}). C'est aussi utile pour les tests : ils vérifient la raison exacte, et ne confondent pas un vrai refus avec une panne.
 
 \begin{tbl}{Raisons de refus renvoyées par OPA}{t:raisons}
 \begin{tabularx}{\linewidth}{P{5.2cm}L}\toprule
@@ -397,11 +469,15 @@ Raison & Signification\\\midrule
 \code{token}, \code{resource}, \code{policy} & Jeton illisible, application inconnue, erreur dans la matrice\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Deux contournements ont demandé une attention particulière. Pour le dossier d'un étudiant, OPA compare le chemin complet avec le numéro contenu dans le jeton signé, car \code{/students/S0011} commence aussi par \code{/students/S001} et une comparaison du début aurait suffi à ouvrir le dossier d'un autre. Le chemin \code{/students/S001/../S002} est également refusé. La zone, elle, est déduite de l'adresse : \code{10.3.40.10} désigne le site C et le VLAN 40, donc la zone du personnel, et OPA vérifie que ce VLAN existe vraiment sur ce site. Elle ne donne jamais un accès à elle seule.
+Nous avons fait attention à deux façons de tricher.
 
-\subsection{OPA face aux autres solutions}
+\textbf{Lire le dossier d'un autre étudiant.} OPA compare le chemin complet avec le numéro écrit dans le jeton signé. Comparer seulement le début ne suffit pas, car \code{/students/S0011} commence aussi par \code{/students/S001}. Le chemin \code{/students/S001/../S002} est refusé aussi.
 
-Le tableau~\ref{t:opa} présente les solutions écartées. OPA a aussi un coût : un langage de plus à apprendre, et un service dont tout dépend. S'il s'arrête, plus personne n'entre. Nous avons préféré la sécurité à la disponibilité.
+\textbf{Mentir sur sa zone.} La zone vient de l'adresse IP : \code{10.3.40.10} veut dire site C, VLAN 40, donc la zone du personnel. OPA vérifie que ce VLAN existe vraiment sur ce site. La zone seule ne donne jamais un accès.
+
+\subsection{Pourquoi OPA ?}
+
+Le tableau~\ref{t:opa} montre les autres solutions que nous avons étudiées. OPA a aussi des défauts : il faut apprendre un nouveau langage, et tout dépend de lui. S'il s'arrête, plus personne n'entre. Nous avons choisi la sécurité avant la disponibilité.
 
 \begin{tbl}{Solutions écartées au profit d'OPA}{t:opa}
 \begin{tabularx}{\linewidth}{P{5cm}L}\toprule
@@ -409,33 +485,34 @@ Solution & Raison du rejet\\\midrule
 Des règles dans chaque application & Cinq copies à garder identiques ; un seul oubli ouvre une porte\\
 Keycloak seul & Décide à la connexion : un terminal qui devient dangereux ensuite garderait son accès\\
 RADIUS ou 802.1X & Une seule décision pour tout le réseau, et non par application\\
-Des règles dans Envoy & Suffisant pour les rôles, peu adapté à la santé ou au propriétaire du terminal\\\bottomrule
+Des règles dans Envoy & Bien pour les rôles, mais pas pour la santé ou le propriétaire du PC\\\bottomrule
 \end{tabularx}\end{tbl}
 
-\section{Identité et posture des terminaux}\label{s:terminaux}
-\subsection{Un certificat par terminal}
+\section{Les PC : identité et santé}\label{s:terminaux}
+\begin{bref}Un bon mot de passe sur un mauvais PC ne suffit pas. Chaque PC a son certificat, et un agent vérifie sa santé toutes les 30 secondes.\end{bref}
+\subsection{Un certificat par PC}
 
-Un mot de passe et un code disent qui se connecte, mais rien sur le PC utilisé. Une adresse IP, une adresse MAC ou un nom se changent en une commande. Chaque terminal reçoit donc un certificat signé par une autorité que nous avons créée, \emph{Campus CA}. Pendant la connexion, il prouve qu'il possède la clé privée correspondante : c'est l'authentification du client prévue par TLS~\cite{tls}. Copier le certificat seul ne sert à rien, puisqu'il est public. Les choix de réalisation sont dans le tableau~\ref{t:cert}.
+Un mot de passe et un code disent qui se connecte, mais rien sur le PC utilisé. Une adresse IP, une adresse MAC ou un nom se changent avec une commande. Chaque PC (ou « terminal ») reçoit donc un certificat signé par notre propre autorité, \emph{Campus CA}. Pendant la connexion, il prouve qu'il a la clé privée de ce certificat : c'est l'authentification du client prévue par TLS~\cite{tls}. Copier le certificat seul ne sert à rien, car il est public. Le tableau~\ref{t:cert} explique nos choix.
 
-\begin{tbl}{Choix faits pour les certificats de terminal}{t:cert}
+\begin{tbl}{Choix faits pour les certificats des PC}{t:cert}
 \begin{tabularx}{\linewidth}{P{6.4cm}L}\toprule
 Choix & Raison\\\midrule
 Nom \code{urn:campus:device:ADMIN-PC-01} & Pas de confusion avec un serveur, qui a un nom de type DNS\\
 Clés ECDSA P-256 & Bonne sécurité, avec des signatures petites et rapides\\
-Validité de 60 jours & Un certificat oublié s'arrête de lui-même\\
+Validité de 60 jours & Un certificat oublié s'arrête tout seul\\
 Clé de l'autorité hors du serveur & Un serveur attaqué ne permet pas de créer de faux terminaux\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Le certificat indique seulement de quel terminal il s'agit. Son propriétaire et son éventuelle révocation sont inscrits dans un registre que tient l'administrateur.
+Le certificat dit seulement de quel PC il s'agit. Le propriétaire et la révocation sont dans un registre, tenu par l'administrateur.
 
-\subsection{Quatre faits toutes les 30 secondes}
+\subsection{L'agent : quatre vérifications toutes les 30 secondes}
 
-Un petit programme installé sur le PC, l'agent, vérifie toutes les 30 secondes les quatre faits du tableau~\ref{t:faits}. Un fait vaut « faux » dès que la vérification échoue ou ne sait pas répondre. L'agent envoie ces valeurs au collecteur du site A, qui met OPA à jour toutes les 2 secondes (figure~\ref{f:posture}). Le collecteur ne décide rien : toutes les règles restent dans OPA.
+Un petit programme installé sur le PC, l'agent, vérifie quatre choses toutes les 30 secondes (tableau~\ref{t:faits}). Si une vérification échoue ou ne sait pas répondre, le résultat est « faux ». L'agent envoie ces valeurs au collecteur du site A, qui met OPA à jour toutes les 2 secondes (figure~\ref{f:posture}). Le collecteur ne décide rien : toutes les règles sont dans OPA.
 
 \begin{figure}[htbp]\centering\resizebox{\linewidth}{!}{\figposture}
 \caption{Trajet d'un rapport de posture, de l'agent à la décision}\label{f:posture}\end{figure}
 
-\begin{tbl}{Les quatre faits de santé mesurés par l'agent}{t:faits}
+\begin{tbl}{Les quatre vérifications de l'agent}{t:faits}
 \begin{tabularx}{\linewidth}{P{5.2cm}L}\toprule
 Fait & Vrai si\\\midrule
 \code{firewall\_enabled} & Le pare-feu \code{firewalld} fonctionne\\
@@ -444,13 +521,13 @@ Fait & Vrai si\\\midrule
 \code{updates\_ok} & Aucune mise à jour de sécurité n'attend, d'après des listes de moins d'une semaine\\\bottomrule
 \end{tabularx}\end{tbl}
 
-L'agent tourne avec un compte qui n'est pas administrateur, ne voit pas les fichiers personnels et n'accepte aucune connexion. Le collecteur est dans un conteneur en lecture seule. Une faille dans l'un des deux donnerait peu de choses à un attaquant.
+L'agent utilise un compte qui n'est pas administrateur. Il ne voit pas les fichiers personnels et n'accepte aucune connexion. Le collecteur est dans un conteneur en lecture seule. Un attaquant qui trouve une faille dans l'un des deux gagnerait donc peu de choses.
 
-Des produits existants auraient pu faire ce travail. Wazuh et osquery sont bien plus complets, mais lourds pour un PC de 8~Go. Microsoft Intune et ses équivalents sont payants, hébergés dans le cloud, et cachent ce que nous devons expliquer. Nous avons aussi écarté l'idée d'un serveur qui se connecterait à chaque PC : il lui faudrait partout un compte puissant qui, une fois volé, ouvrirait toutes les machines.
+Il existe déjà des produits pour ce travail. Wazuh et osquery sont plus complets, mais trop lourds pour un PC de 8~Go. Microsoft Intune est payant, dans le cloud, et cache ce que nous devons expliquer. Nous avons aussi refusé l'idée d'un serveur qui se connecte à chaque PC : il aurait besoin partout d'un compte puissant et, si ce compte est volé, toutes les machines sont ouvertes.
 
-\subsection{Ce que le terminal ne peut pas falsifier}
+\subsection{Croire le PC le moins possible}
 
-Nous croyons le terminal le moins possible. Le tableau~\ref{t:confiance} donne la source de chaque information et l'attaque que ce choix évite. Un rapport qui contient un champ en trop, par exemple \code{owner}, est refusé en entier.
+Le tableau~\ref{t:confiance} montre d'où vient chaque information, et l'attaque que ce choix bloque. Un rapport avec un champ en trop, par exemple \code{owner}, est refusé en entier.
 
 \begin{tbl}{Source de chaque information et attaque évitée}{t:confiance}
 \begin{tabularx}{\linewidth}{P{4cm}P{4.6cm}L}\toprule
@@ -461,15 +538,17 @@ Propriétaire, révocation & Le registre de l'administrateur & S'attribuer un te
 Quatre faits de santé & Le terminal & Aucune (section~\ref{s:limites})\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Le silence compte aussi comme un problème. Si l'agent s'arrête, OPA constate que le dernier rapport a plus de 5 minutes et refuse avec la raison \code{stale}.
+Le silence est aussi un problème. Si l'agent s'arrête, OPA voit que le dernier rapport a plus de 5 minutes et refuse avec la raison \code{stale}.
 
 \subsection{Un espace chiffré de 2 Go sur un PC personnel}
 
-Le PC portable du site C est un vrai ordinateur personnel, dont le disque n'est pas chiffré. Le réinstaller quelques jours avant la remise était trop risqué. Nous avons plutôt créé un espace chiffré de 2~Go, ouvert avec une phrase secrète, qui contient la clé du terminal et les fichiers du navigateur réservé au campus. Le NIST appelle cette méthode le chiffrement de disque virtuel : un fichier chiffré, ouvert seulement après authentification, pour un disque qui mêle données protégées et non protégées~\cite{nist111}. Le reste du disque n'est pas couvert, et \code{disk\_encrypted} ne parle que de cet espace.
+Le PC portable du site C est un vrai ordinateur personnel, et son disque n'est pas chiffré. Le réinstaller quelques jours avant la remise était trop risqué. Nous avons donc créé un espace chiffré de 2~Go, ouvert avec une phrase secrète. Il contient la clé du PC et les fichiers du navigateur réservé au campus.
 
-\subsection{Coupure du pare-feu détectée en 3 secondes}\label{s:coupure}
+Le NIST appelle cette méthode le chiffrement de disque virtuel~\cite{nist111} : un fichier chiffré, ouvert seulement après une authentification, pour un disque qui contient des données protégées et d'autres non. Le reste du disque n'est pas protégé, et \code{disk\_encrypted} parle seulement de cet espace.
 
-Le 25 décembre 2026, nous avons coupé puis remis le pare-feu du vrai PC. L'extrait~\ref{l:journal} montre que l'agent a signalé la coupure 3 secondes plus tard, et le retour après 26 secondes.
+\subsection{Test : couper le pare-feu du PC}\label{s:coupure}
+
+Le 25 décembre 2026, nous avons coupé puis remis le pare-feu du vrai PC. L'agent a signalé la coupure 3 secondes plus tard, et le retour après 26 secondes (extrait~\ref{l:journal}).
 
 \begin{excerpt}
 \caption{Journaux du PC du site C, le 25 décembre 2026}\label{l:journal}
@@ -481,7 +560,7 @@ Le 25 décembre 2026, nous avons coupé puis remis le pare-feu du vrai PC. L'ext
 \end{verbatim}
 \end{excerpt}
 
-L'écart entre ces deux délais vient du moment où le changement tombe dans le cycle de 30 secondes. En comptant la mise à jour d'OPA, nous estimons le pire cas normal à environ 35 secondes. Le tableau~\ref{t:posture} ajoute deux autres essais.
+Ces deux délais sont différents, car le changement n'arrive pas au même moment du cycle de 30 secondes. Avec la mise à jour d'OPA, nous estimons le pire cas normal à environ 35 secondes. Le tableau~\ref{t:posture} ajoute deux autres essais.
 
 \begin{tbl}{Essais de posture hors tests unitaires}{t:posture}
 \begin{tabularx}{\linewidth}{LP{5.5cm}}\toprule
@@ -492,11 +571,19 @@ Espace chiffré verrouillé, dans une machine virtuelle & Signalé après 20 s\\
 Premier rapport au vrai collecteur, à travers IPsec (27 décembre) & Accepté, aucun fait négatif\\\bottomrule
 \end{tabularx}\end{tbl}
 
-\section{Administration des équipements par TACACS+}\label{s:tacacs}
+\section{Les administrateurs du réseau : TACACS+}\label{s:tacacs}
+\begin{bref}Un administrateur se connecte aux équipements avec son propre compte. Chaque commande du \emph{switch} est vérifiée puis notée. Un compte de secours existe si le serveur tombe en panne.\end{bref}
 
-Les équipements réseau ne passent pas par Envoy. Leurs commandes sont autorisées par TACACS+ et journalisées avec le nom de l'administrateur. Deux comptes ont servi aux essais : \code{noc01} se voit refuser la configuration sur le \emph{switch} du site A, simulé dans EVE-NG (scénario 20), et \code{itadm01} modifie celle de ce même \emph{switch} (scénario 22). Ces essais ont aussi révélé que \code{noc01} pouvait lire des secrets, un défaut corrigé et décrit dans la section~\ref{s:erreurs}.
+Les routeurs et les \emph{switchs} ne passent pas par Envoy. C'est TACACS+ qui contrôle leurs administrateurs. Nous avons deux comptes :
+\begin{itemize}
+\item \code{itadm01} a tous les droits ;
+\item \code{noc01} peut seulement regarder.
+\end{itemize}
+Sur le \emph{switch} du site A, \code{noc01} ne peut pas entrer en configuration (scénario 20), et \code{itadm01} peut la modifier (scénario 22). Ces essais ont aussi montré que \code{noc01} pouvait lire des secrets. Nous avons corrigé ce défaut (section~\ref{s:erreurs}).
 
-Le serveur, \code{tac\_plus-ng}, tourne sur le serveur d'accès du site A, à l'adresse \code{10.1.60.30}, port 49. Il n'accepte que les réseaux des équipements, avec une clé partagée. Chaque compte reçoit un profil, et tout ce qu'un profil n'autorise pas est refusé (extrait~\ref{l:tacsrv}).
+\subsection{Le serveur et les droits}
+
+Le serveur, \code{tac\_plus-ng}, tourne sur le serveur d'accès du site A, à l'adresse \code{10.1.60.30}, port 49. Il accepte seulement les réseaux des équipements, avec une clé partagée. Chaque compte a un profil. Tout ce que le profil n'autorise pas est refusé (extrait~\ref{l:tacsrv}).
 
 \begin{excerpt}
 \caption{Configuration du serveur TACACS+, abrégée et sans la clé}\label{l:tacsrv}
@@ -523,7 +610,7 @@ Commande & \code{itadm01} (\code{netadmin}) & \code{noc01} (\code{noc})\\\midrul
 \code{configure terminal} et toute modification & Oui & Non\\\bottomrule
 \end{tabularx}\end{tbl}
 
-La liste de \code{noc01} nomme ce qui est permis, et non ce qui est interdit : une commande oubliée est donc refusée (tableau~\ref{t:taccmd}). Du côté du \emph{switch}, chaque commande est envoyée au serveur avant d'être exécutée, y compris en mode configuration, puis enregistrée (extrait~\ref{l:tacsw}).
+La liste de \code{noc01} contient ce qui est permis, et non ce qui est interdit. Une commande oubliée est donc refusée (tableau~\ref{t:taccmd}). Le \emph{switch} envoie chaque commande au serveur avant de l'exécuter, même en mode configuration, puis l'enregistre (extrait~\ref{l:tacsw}).
 
 \begin{excerpt}
 \caption{Réglages TACACS+ du \emph{switch} du site A, extrait}\label{l:tacsw}
@@ -535,9 +622,29 @@ aaa accounting commands 15 default start-stop group tacacs+
 \end{verbatim}
 \end{excerpt}
 
-Le mot \code{local} prévoit la panne : si le serveur ne répond plus, un compte de secours enregistré sur le \emph{switch} permet encore d'entrer. Nous l'avons vérifié le 30 décembre sur le \emph{switch} Cisco du site A : serveur arrêté, le compte \code{secours} est entré en SSH avec le niveau 15. Le \emph{switch} du site B, un pont Linux, suit la même règle : un service SSH réservé aux administrateurs interroge TACACS+ à la connexion, puis avant chaque commande. Nous y avons aussi essayé la panne, le 31 décembre. Serveur joignable, le compte de secours est refusé ; serveur coupé, il ouvre la session ; après trois mots de passe faux, il est bloqué pendant deux minutes. Une limite demeure, car ces comptes utilisent seulement un mot de passe, sans le deuxième facteur demandé pour les applications sensibles.
+\subsection{Le compte de secours}\label{s:secours}
 
-Le même serveur ne donne pas la même protection sur un routeur. VyOS lit seulement le niveau de privilège renvoyé à la connexion, puis n'interroge plus le serveur commande par commande. Or notre serveur donnait le niveau 15 aux deux comptes, comme le \emph{switch} le demande. Nous l'avons essayé sur une copie isolée de VyOS-B, avec une clé de test (tableau~\ref{t:tacvyos}) : \code{noc01} y devenait administrateur complet. Avec le niveau 1 pour les seules adresses des routeurs, il ne garde que la lecture. Cette correction a été appliquée au vrai serveur. Le 31 décembre, sur le vrai VyOS-B et à travers IPsec, \code{itadm01} est entré en configuration et \code{noc01} se l'est vu refuser. Ce routeur n'est administrable que depuis sa console, et non par SSH.
+Que se passe-t-il si le serveur TACACS+ ne répond plus ? Dans l'extrait~\ref{l:tacsw}, le mot \code{local} répond à cette question : le \emph{switch} utilise alors un compte de secours, enregistré dans sa propre mémoire. Nous l'avons testé sur deux sites (tableau~\ref{t:secours}).
+
+\begin{tbl}{Essais du compte \code{secours}}{t:secours}
+\begin{tabularx}{\linewidth}{P{4.4cm}LP{4.2cm}}\toprule
+Équipement & Essai & Résultat\\\midrule
+\emph{Switch} Cisco du site A, le 30 décembre & Serveur arrêté, connexion en SSH & Accepté, niveau 15\\
+\emph{Switch} Linux du site B, le 31 décembre & Serveur qui répond & Refusé\\
+ & Serveur coupé & Accepté\\
+ & Trois mots de passe faux & Bloqué pendant 2 minutes\\\bottomrule
+\end{tabularx}\end{tbl}
+
+Le \emph{switch} du site B est un pont Linux. Un service SSH, réservé aux administrateurs, demande à TACACS+ au moment de la connexion, puis avant chaque commande. Ces comptes ont encore une limite : ils utilisent seulement un mot de passe, sans deuxième facteur.
+
+\subsection{Un routeur ne se comporte pas comme un switch}
+
+VyOS utilise TACACS+ autrement. Il lit le niveau de droits au moment de la connexion, puis il ne demande plus rien au serveur. Or notre serveur donnait le niveau 15 aux deux comptes, car le \emph{switch} en a besoin. Sur une copie isolée de VyOS-B, \code{noc01} devenait donc administrateur complet (tableau~\ref{t:tacvyos}).
+
+Nous avons corrigé le vrai serveur : \code{noc01} reçoit maintenant le niveau 1 sur les routeurs, et garde le niveau 15 sur les \emph{switchs}. Le 31 décembre, nous avons testé sur le vrai VyOS-B, à travers IPsec. \code{itadm01} entre en configuration, et \code{noc01} est refusé (figure~\ref{f:nocvyos}). Ce routeur s'administre seulement depuis sa console, sans SSH.
+
+\begin{figure}[htbp]\centering\includegraphics[width=.5\linewidth]{img/noc01-vyos-b.png}
+\caption{Sur le vrai VyOS-B, \code{noc01} ne peut pas entrer en configuration}\label{f:nocvyos}\end{figure}
 
 \begin{tbl}{Droits de \code{noc01} sur VyOS selon le niveau reçu, en labo}{t:tacvyos}
 \begin{tabularx}{\linewidth}{LP{4.2cm}P{4.2cm}}\toprule
@@ -548,9 +655,9 @@ Ajouter une interface & Accepté & Refusé\\
 Passer \code{root} avec \code{sudo} & Accepté & Refusé\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Sans réponse du serveur, le compte local permet toujours d'entrer, en labo comme sur le vrai VyOS-B.
+Si le serveur ne répond pas, le compte local de VyOS permet toujours d'entrer, en labo comme sur le vrai VyOS-B.
 
-L'extrait~\ref{l:noc} vient du serveur de journaux du site A. Le 25 décembre 2026, \code{noc01} affiche la liste des VLAN, ce qui lui est permis, puis tente d'entrer en configuration et se voit refuser la commande.
+L'extrait~\ref{l:noc} vient du serveur de journaux du site A. Le 25 décembre 2026, \code{noc01} affiche la liste des VLAN : c'est permis. Il essaie ensuite d'entrer en configuration : c'est refusé.
 
 \begin{excerpt}
 \caption{Journal TACACS+ du site A, champs raccourcis, heure UTC}\label{l:noc}
@@ -561,10 +668,11 @@ L'extrait~\ref{l:noc} vient du serveur de journaux du site A. Le 25 décembre 20
 \end{verbatim}
 \end{excerpt}
 
-\section{Envoy, les applications et les journaux}\label{s:envoy}
-\subsection{Une seule porte, quatre filtres dans l'ordre}
+\section{La porte d'entrée : Envoy, applications et journaux}\label{s:envoy}
+\begin{bref}Toutes les applications sont derrière une seule porte. Les applications ne reçoivent aucun secret, et chaque décision laisse une trace.\end{bref}
+\subsection{Une porte et quatre filtres}
 
-Toutes les applications web se trouvent derrière Envoy, à l'adresse \code{10.1.60.10}. Un nom inconnu, ou une connexion directe à cette adresse IP, est coupé avant même la page de connexion. Pour les autres, la requête traverse les quatre filtres de l'extrait~\ref{l:filtres}, et leur ordre compte : OPA ne reçoit jamais un jeton qu'Envoy n'a pas encore vérifié.
+Toutes les applications web sont derrière Envoy, à l'adresse \code{10.1.60.10}. Si le nom est inconnu, ou si quelqu'un utilise directement cette adresse IP, Envoy coupe la connexion avant même la page de connexion. Sinon, la requête passe par quatre filtres (extrait~\ref{l:filtres}). L'ordre est important : OPA ne reçoit jamais un jeton qu'Envoy n'a pas vérifié.
 
 \begin{excerpt}
 \caption{Ordre des filtres d'Envoy, résumé de \texttt{envoy.yaml}}\label{l:filtres}
@@ -576,7 +684,7 @@ router     : retire Authorization et Cookie, puis appelle l'application
 \end{verbatim}
 \end{excerpt}
 
-Quatre choix de configuration ferment des portes moins visibles (tableau~\ref{t:envoychoix}). Le premier mérite une explication. Envoy accepte la connexion d'un PC sans certificat, alors qu'il pourrait la couper. C'est volontaire : OPA la refuse ensuite avec la raison \code{device}, l'utilisateur comprend ce qui manque, et le journal garde une trace. Un certificat signé par une autre autorité, lui, est rejeté dès la connexion TLS.
+Le tableau~\ref{t:envoychoix} donne quatre choix qui ferment des portes moins visibles. Le premier peut surprendre : Envoy accepte la connexion d'un PC sans certificat. C'est voulu. OPA refuse ensuite avec la raison \code{device}, l'utilisateur comprend ce qui manque, et le journal garde une trace. Par contre, un certificat signé par une autre autorité est refusé dès la connexion TLS.
 
 \begin{tbl}{Choix faits dans la configuration d'Envoy}{t:envoychoix}
 \begin{tabularx}{\linewidth}{P{5.6cm}L}\toprule
@@ -587,26 +695,31 @@ Chemins normalisés, \code{\%2f} refusé & \code{/a\%2fb} reçoit 400 : pas de c
 Refus si OPA ne répond pas & La panne ferme l'accès (scénario 13)\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Nous avons essayé de tromper cette porte sur la machine de test de la section~\ref{s:keycloak}. Connecté comme \code{stu01}, un navigateur qui ajoute l'en-tête \code{x-campus-user: admin01} reste \code{stu01} pour l'application. Un faux jeton sans session renvoie à la page de connexion. Avec OPA arrêté, une session valide reçoit 403.
+Nous avons essayé de tromper Envoy, sur la machine de test de la section~\ref{s:keycloak} :
+\begin{itemize}
+\item \code{stu01} ajoute l'en-tête \code{x-campus-user: admin01} : pour l'application, il reste \code{stu01}.
+\item Un faux jeton, sans session : retour à la page de connexion.
+\item OPA arrêté, avec une bonne session : 403.
+\end{itemize}
 
-La figure~\ref{f:sitea} vient, elle, du vrai serveur du site A, le 26 décembre. \code{stu02} s'est connecté deux fois avec le même mot de passe, depuis un PC relié directement au serveur. Seul le certificat du terminal change le résultat.
+La figure~\ref{f:sitea} vient du vrai serveur du site A, le 26 décembre. \code{stu02} s'est connecté deux fois avec le même mot de passe, depuis un PC relié directement au serveur. Seul le certificat du PC change le résultat.
 
 \begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{img/acces-site-a.png}
 \caption{Le même compte avec le certificat de \code{STU-PC-02}, puis sans certificat. L'alerte du navigateur vient de l'autorité du campus, qui n'était pas installée sur ce PC}\label{f:sitea}\end{figure}
 
-Envoy utilise directement le réseau du serveur, et non un réseau Docker, pour voir la vraie adresse du client. Sans cela, OPA ne pourrait pas en déduire la zone. En contrepartie, le conteneur est moins isolé que les autres.
+Envoy utilise directement le réseau du serveur, et non un réseau Docker. Il voit ainsi la vraie adresse du client, et OPA peut trouver la zone. En échange, ce conteneur est moins isolé que les autres.
 
-\subsection{Cinq applications qui ne reçoivent aucun secret}
+\subsection{Cinq applications simples}
 
-Les applications ne sont pas le sujet du projet. Un même petit programme Python est donc lancé cinq fois, sous cinq noms : cours, ressources des enseignants, dossiers, finance et gestion du réseau. Il affiche le nom de l'application et celui de l'utilisateur, ce qui suffit pour prouver qui est entré.
+Les applications ne sont pas le sujet du projet. Un même petit programme Python est donc lancé cinq fois, sous cinq noms : cours, ressources des enseignants, dossiers, finance et gestion du réseau. Il affiche le nom de l'application et celui de l'utilisateur. Cela suffit pour prouver qui est entré.
 
-Elles tournent sur un autre serveur, dans un autre VLAN (\code{10.1.70.10}). Le pare-feu VyOS n'accepte vers elles que l'adresse d'Envoy, sur les ports 8001 à 8005, ce que confirme le scénario 10. Chaque conteneur est en lecture seule et n'utilise pas le compte administrateur. Envoy retire aussi le jeton et les cookies avant de transmettre la requête. Une application piratée ne pourrait donc pas réutiliser la session d'un utilisateur ailleurs.
+Elles sont sur un autre serveur, dans un autre VLAN (\code{10.1.70.10}). Le pare-feu VyOS accepte seulement Envoy, sur les ports 8001 à 8005 : le scénario 10 le confirme. Chaque conteneur est en lecture seule et n'utilise pas le compte administrateur. Envoy enlève aussi le jeton et les cookies avant de transmettre la requête. Une application piratée ne peut donc pas voler la session d'un utilisateur.
 
-Cette architecture a une conséquence : les applications font confiance au nom transmis par Envoy. Ce n'est acceptable que parce que personne d'autre ne peut les joindre. L'échange entre Envoy et les applications est en HTTP, à l'intérieur du site A.
+Les applications font confiance au nom envoyé par Envoy. C'est acceptable seulement parce que personne d'autre ne peut les joindre. Entre Envoy et les applications, le trafic est en HTTP, à l'intérieur du site A.
 
 \subsection{Retrouver une décision dans les journaux}
 
-Un troisième serveur, \code{10.1.90.10}, reçoit les journaux de tous les composants par syslog. Il est séparé pour qu'un attaquant présent sur le serveur d'accès ne puisse pas effacer ses traces. Le service rsyslog crée un dossier par source (Envoy, OPA, Keycloak, posture, TACACS+ et chaque routeur) et un fichier par jour.
+Un troisième serveur, \code{10.1.90.10}, reçoit les journaux de tous les composants par syslog. Il est séparé pour une bonne raison : un attaquant qui entre sur le serveur d'accès ne peut pas y effacer ses traces. Le service rsyslog crée un dossier par source (Envoy, OPA, Keycloak, posture, TACACS+ et chaque routeur) et un fichier par jour.
 
 Envoy donne un numéro à chaque requête et le transmet à OPA. Ce numéro relie les deux journaux. Dans l'extrait~\ref{l:corr}, Envoy montre que \code{stu01} a reçu un 403, et OPA en donne la raison.
 
@@ -620,12 +733,13 @@ opa    "x-request-id": "80b512df-...", "allowed": false, "reasons": ["role"]
 \end{verbatim}
 \end{excerpt}
 
-Un journal ne doit pas devenir une fuite. OPA efface l'en-tête \code{Authorization}, les cookies et le certificat avant d'écrire, et un test automatique cherche un jeton oublié. Envoy n'enregistre ni les cookies ni les paramètres placés après le \code{?} dans l'adresse. Deux limites demeurent : syslog passe en UDP, donc une ligne peut se perdre, et il n'est pas chiffré à l'intérieur du site A.
+Un journal ne doit pas donner des secrets. OPA efface l'en-tête \code{Authorization}, les cookies et le certificat avant d'écrire, et un test automatique cherche un jeton oublié. Envoy n'enregistre ni les cookies, ni ce qui est après le \code{?} dans l'adresse. Il reste deux limites : syslog utilise UDP, donc une ligne peut se perdre, et il n'est pas chiffré à l'intérieur du site A.
 
-\section{Prouver les refus}\label{s:tests}
-\subsection{Tests automatiques et 20 règles cassées}\label{s:auto}
+\section{Les tests : prouver que ça bloque}\label{s:tests}
+\begin{bref}22 scénarios, avec deux preuves pour chacun si possible : ce que voit l'utilisateur, et ce que dit le journal.\end{bref}
+\subsection{Les tests automatiques}\label{s:auto}
 
-Un service en panne refuse lui aussi les requêtes. Pour chaque scénario, nous cherchons donc deux preuves : ce que voit l'utilisateur, et la raison inscrite dans un journal ou sur la page 403. GitHub relance les tests du tableau~\ref{t:auto} à chaque modification.
+Un service en panne refuse aussi les requêtes. Un refus seul ne prouve donc rien. Pour chaque scénario, nous cherchons deux preuves : ce que voit l'utilisateur, et la raison écrite dans un journal ou sur la page 403. GitHub relance les tests du tableau~\ref{t:auto} à chaque modification.
 
 \begin{tbl}{Tests automatiques, dernier passage le 30 décembre 2026}{t:auto}
 \begin{tabularx}{\linewidth}{Lc}\toprule
@@ -637,11 +751,16 @@ Collecteur seul : identité, faux rapports, entrées invalides & 18 sur 18\\
 Agent seul & 23 sur 23\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Dans le test d'ensemble, seule la connexion Keycloak est remplacée, le test signant ses propres jetons. Restait à savoir si ces tests détectent vraiment une erreur. Nous avons cassé les règles volontairement, de 20 façons différentes, et un test a échoué à chaque fois.
+Dans le test d'ensemble, seule la connexion Keycloak est remplacée : le test signe ses propres jetons. Mais est-ce que ces tests trouvent vraiment les erreurs ? Pour le savoir, nous avons cassé les règles exprès, de 20 façons différentes. À chaque fois, un test a échoué.
 
-\subsection{Les 22 scénarios et leur niveau de preuve}
+\subsection{Les 22 scénarios}
 
-Tous les scénarios du tableau~\ref{t:scenarios} n'ont pas la même force. « Réel » désigne un essai sur les équipements des sites, dans leur configuration finale ou presque. « Labo » utilise les fichiers du projet sur des machines de test ou des conteneurs. « Règle » signifie que seule la règle OPA a été testée, avec une horloge et des données choisies.
+Tous les scénarios du tableau~\ref{t:scenarios} n'ont pas la même force. Nous utilisons trois niveaux :
+\begin{itemize}
+\item \textbf{Réel} : essai sur les équipements des sites, dans leur configuration finale ou presque.
+\item \textbf{Labo} : mêmes fichiers, mais sur des machines de test ou des conteneurs.
+\item \textbf{Règle} : seule la règle OPA est testée, avec une heure et des données choisies.
+\end{itemize}
 
 \begin{tbl}{État des 22 scénarios au 30 décembre 2026}{t:scenarios}
 \begin{tabularx}{\linewidth}{rLP{4.7cm}l}\toprule
@@ -650,14 +769,14 @@ N\textsuperscript{o} & Scénario & Résultat attendu & Niveau\\\midrule
 2 & Un étudiant ouvre la finance & 403 \code{role} & Réel\\
 3 & Le personnel sans deuxième facteur & 403 \code{level} & Labo\\
 4 & Le personnel, toutes conditions réunies & 200 & Labo\\
-5 & Aucun certificat, ou terminal inconnu & 403 \code{device} & Réel\\
-6 & Pare-feu du terminal coupé & 403 \code{posture} & Labo\\
+5 & Aucun certificat, ou PC inconnu & 403 \code{device} & Réel\\
+6 & Pare-feu du PC coupé & 403 \code{posture} & Labo\\
 7 & Agent arrêté depuis plus de 5 minutes & 403 \code{stale} & Réel\\
 8 & Pare-feu coupé pendant la session & 403 au clic suivant & Labo\\
 9 & Un invité vise le réseau des étudiants & Bloqué, journalisé & Réel\\
 10 & Accès direct à une application, sans Envoy & Bloqué & Réel\\
 11 & Compte désactivé dans Keycloak & Refus en 3 minutes au plus & Réel\\
-12 & Terminal révoqué & 403 \code{revoked} & Réel\\
+12 & PC révoqué & 403 \code{revoked} & Réel\\
 13 & OPA arrêté & 403 partout & Réel\\
 14 & Le personnel sur le PC d'un autre & 403 \code{owner} & Labo\\
 15 & Finance depuis un autre réseau, ou la nuit & 403 \code{zone}, \code{hours} & Labo\\
@@ -670,50 +789,54 @@ N\textsuperscript{o} & Scénario & Résultat attendu & Niveau\\\midrule
 22 & \code{itadm01} change une configuration & Accepté, journalisé & Réel\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Quinze scénarios ont été joués en conditions réelles, six en labo et un au niveau de la règle. Les scénarios 1, 2, 5, 12, 13 et 19 l'ont été à la suite sur le vrai serveur du site A, le 27 décembre à 21~h~55. Un programme lancé sur ce serveur se connecte comme \code{stu02}, avec le certificat de \code{STU-PC-02} et un code à usage unique. Il ne traverse donc pas le réseau d'un autre site. Le terminal révoqué a été refusé 1,4 seconde après la révocation, en pleine session. Pour le 22, le journal TACACS+ garde chaque commande tapée par \code{itadm01} pour protéger le \emph{switch} (section~\ref{s:switch}).
+\textbf{Site A, le 27 décembre à 21~h~55.} Les scénarios 1, 2, 5, 12, 13 et 19 ont été joués à la suite sur le vrai serveur. Un programme se connecte comme \code{stu02}, avec le certificat de \code{STU-PC-02} et un code à usage unique. Il tourne sur ce serveur, donc il ne traverse pas le réseau d'un autre site. Le PC révoqué a été refusé 1,4 seconde après la révocation, en pleine session. Pour le scénario 22, le journal TACACS+ garde chaque commande tapée par \code{itadm01} pour protéger le \emph{switch} (section~\ref{s:switch}).
 
-Le même soir, un membre du personnel a aussi travaillé depuis un autre site. \code{admin01} utilisait le poste \code{ADMIN-PC-01} du site C, dans le réseau du personnel, et chaque requête traversait le tunnel IPsec vers le site A. Après le mot de passe, Keycloak a exigé un deuxième facteur avant d'ouvrir les dossiers. Avec le même utilisateur mais sans certificat, les dossiers ont répondu 403 \code{device} : le scénario 5 est donc vérifié depuis un autre site aussi. La finance a répondu 403 \code{hours} peu après 22~h. Les lignes 3 et 15 restent au niveau « Labo », car seule une moitié de chacune a été jouée ainsi : une connexion sans le code ne peut pas être obtenue depuis le navigateur, et le refus pour une mauvaise zone n'a pas été essayé.
+\textbf{Site C, le même soir.} \code{admin01}, un membre du personnel, travaillait sur \code{ADMIN-PC-01}. Chaque requête passait par le tunnel IPsec vers le site A. Après le mot de passe, Keycloak a demandé un deuxième facteur avant d'ouvrir les dossiers. Sans certificat, les dossiers ont répondu 403 \code{device} : le scénario 5 marche donc aussi depuis un autre site. La finance a répondu 403 \code{hours} peu après 22~h.
 
-Le 30 décembre, deux autres scénarios ont été joués depuis le site C. Pour le 7, l'agent du PC du personnel a été arrêté à 0~h~00, et la page des dossiers répondait 403 \code{stale} à 0~h~05. Pour le 18, le tunnel vers le site A a été désactivé sur VyOS-C : le navigateur n'atteignait plus les dossiers, et une écoute de 90 secondes sur WireGuard n'a relevé aucun paquet portant une adresse du campus.
+Les scénarios 3 et 15 restent au niveau « Labo », car nous en avons joué seulement la moitié. Dans un navigateur, il est impossible d'obtenir une connexion sans le code, et nous n'avons pas essayé le refus pour une mauvaise zone.
 
-Pour le 21, le PC étudiant du site C, une petite machine simulée, envoie le premier paquet d'une connexion SSH à son routeur, \code{10.3.20.1}. Les cinq tentatives expirent, et VyOS-C note les paquets rejetés par la règle qui n'autorise que le ping.
+\textbf{Site C, le 30 décembre.} Pour le scénario 7, l'agent du PC a été arrêté à 0~h~00, et la page des dossiers répondait 403 \code{stale} à 0~h~05. Pour le scénario 18, le tunnel vers le site A a été coupé sur VyOS-C. Le navigateur ne pouvait plus joindre les dossiers, et une écoute de 90 secondes sur WireGuard n'a montré aucun paquet avec une adresse du campus.
 
-\subsection{Trois preuves relevées sur les sites}\label{s:preuves}
+\textbf{SSH vers un routeur (scénario 21).} Le PC étudiant du site C, une petite machine simulée, essaie cinq fois d'ouvrir une connexion SSH vers son routeur, \code{10.3.20.1}. Les cinq essais échouent. VyOS-C note les paquets bloqués par la règle qui autorise seulement le ping.
 
-Pour le scénario 9, l'invité \code{10.3.50.10} envoie un ping à l'étudiant \code{10.3.20.10}, sur le site C. Le ping expire, et le routeur note chaque paquet refusé par la règle par défaut de la zone des étudiants (figure~\ref{f:vyos}).
+\subsection{Trois preuves en images}\label{s:preuves}
+
+\textbf{Un invité est bloqué (scénario 9).} Sur le site C, l'invité \code{10.3.50.10} envoie un ping à l'étudiant \code{10.3.20.10}. Le ping échoue, et le routeur note chaque paquet refusé par la règle par défaut de la zone des étudiants (figure~\ref{f:vyos}).
 
 \begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{img/journal-vyos.png}
 \caption{Journal de VyOS-C : paquets de l'invité refusés}\label{f:vyos}\end{figure}
 
-Le 27 décembre, les tunnels étaient ouverts entre les vrais sites, à travers Internet. Nous avons écouté l'interface WireGuard de la passerelle pendant des pings du site B vers les sites A et C (scénario 17). La figure~\ref{f:tunnels} compte 47 paquets ESP, 3 paquets IKE et aucune adresse du campus lisible.
+\textbf{Le trafic est chiffré (scénario 17).} Le 27 décembre, les tunnels étaient ouverts entre les vrais sites, à travers Internet. Pendant des pings du site B vers les sites A et C, nous avons écouté l'interface WireGuard de la passerelle. La figure~\ref{f:tunnels} montre 47 paquets ESP, 3 paquets IKE et aucune adresse du campus lisible.
 
 \begin{figure}[htbp]\centering\includegraphics[width=.88\linewidth]{img/tunnels.png}
 \caption{Tunnels ouverts et trafic chiffré, vus du site B}\label{f:tunnels}\end{figure}
 
-Le scénario 10 vérifie qu'on ne peut pas éviter Envoy. Depuis le PC étudiant du site B, \code{lms.campus.internal} mène à la page de connexion avec un certificat valide, alors que l'adresse directe de l'application, \code{10.1.70.10:8001}, ne répond pas (figure~\ref{f:envoy}). Le même jour, depuis le site C, les 11 ports testés vers le site A étaient ouverts ou fermés comme prévu.
+\textbf{On ne peut pas éviter Envoy (scénario 10).} Depuis le PC étudiant du site B, \code{lms.campus.internal} ouvre la page de connexion avec un certificat valide. Mais l'adresse directe de l'application, \code{10.1.70.10:8001}, ne répond pas (figure~\ref{f:envoy}). Le même jour, depuis le site C, nous avons testé 11 ports vers le site A : tous étaient ouverts ou fermés comme prévu.
 
 \begin{figure}[htbp]\centering\includegraphics[width=.88\linewidth]{img/envoy.png}
 \caption{Page de connexion par Envoy, puis échec de l'accès direct}\label{f:envoy}\end{figure}
 
-\subsection{Quatre erreurs révélées par les tests}\label{s:erreurs}
+\subsection{Les erreurs que nous avons trouvées}\label{s:erreurs}
 
-Le tableau~\ref{t:erreurs} rassemble les défauts trouvés en testant. Le deuxième n'était pas dans le réseau mais dans notre propre test, ce qui nous a appris à chercher la cause avant de toucher à la configuration. Le troisième avait échappé aux tests unitaires et n'est apparu que sur un vrai système.
+Les tests ont montré cinq défauts (tableau~\ref{t:erreurs}). Le troisième n'était pas dans le réseau, mais dans notre propre test. Nous avons appris à chercher la cause avant de changer la configuration. Le quatrième n'apparaissait pas dans les tests unitaires : il fallait un vrai système pour le voir.
 
 \begin{tbl}{Erreurs trouvées et corrections}{t:erreurs}
 \begin{tabularx}{\linewidth}{P{5cm}LP{4.2cm}}\toprule
 Erreur & Comment elle a été trouvée & Correction\\\midrule
 \code{noc01} pouvait lire des secrets avec \code{show derived-config} & Essai de commandes proches de celles interdites & Commande refusée\\
+\code{noc01} devenait administrateur sur VyOS & Essai sur une copie isolée du routeur & Niveau 1 sur les routeurs\\
 Une page de 300 ko s'arrêtait à 65 ko & Trois téléchargements complets avec un autre outil & Test corrigé, puis 31 vérifications sur 31\\
 L'agent annonçait un pare-feu éteint alors qu'il fonctionnait & Essai sur un vrai système & Compte fixe au lieu d'un compte temporaire\\
 Le site C ne joignait pas le site A malgré le tunnel & Lecture du journal du pare-feu & Règles de la dernière étape rechargées\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Dans les deux derniers cas, l'erreur fermait l'accès au lieu de l'ouvrir, comme on l'attend d'un refus par défaut. Le premier est plus grave, car il laissait lire des secrets.
+Dans les deux derniers cas, l'erreur fermait l'accès au lieu de l'ouvrir : c'est l'avantage du refus par défaut. Les deux premiers sont plus graves, car ils donnaient trop de droits.
 
-\section{Coût et limites de la maquette}\label{s:cout}
-\subsection{Envoy et OPA ajoutent environ 3 ms}\label{s:perf}
+\section{Performances, menaces et limites}\label{s:cout}
+\begin{bref}Le contrôle coûte environ 3~ms. En cas de panne, le système se ferme. Sa plus grande faiblesse est un PC contrôlé par un attaquant.\end{bref}
+\subsection{Le prix du contrôle : environ 3 ms}\label{s:perf}
 
-Nous avons mesuré ce que chaque requête paie pour être contrôlée, sur le vrai serveur d'accès du site A, le 27 décembre (tableau~\ref{t:p95}). Le temps va de l'envoi de la requête au premier octet de la réponse, sans l'ouverture de la connexion. Rien ne traverse Internet. Le p50 est la médiane, et le p95 le temps que 95~\% des requêtes ne dépassent pas.
+Nous avons mesuré le temps ajouté par le contrôle, sur le vrai serveur d'accès du site A, le 27 décembre (tableau~\ref{t:p95}). Nous comptons le temps entre l'envoi de la requête et le premier octet de la réponse, sans l'ouverture de la connexion. Rien ne passe par Internet. Le p50 est la médiane : la moitié des requêtes est plus rapide. Le p95 veut dire que 95~\% des requêtes sont plus rapides.
 
 \begin{tbl}{Coût du contrôle d'accès au site A, délais en ms}{t:p95}
 \begin{tabularx}{\linewidth}{Lccc}\toprule
@@ -723,13 +846,13 @@ Application par Envoy, avec jeton et OPA & 200 & 4,18 & 6,04\\
 Requête refusée par OPA & 200 & 1,51 & 2,70\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Passer par Envoy, qui vérifie le jeton et interroge OPA, ajoute environ 3~ms à la médiane. La décision d'OPA n'en représente que 0,51~ms (médiane de 402 décisions, p95 de 0,78~ms). Un refus est plus rapide qu'un accès accordé, car la requête ne va pas jusqu'à l'application.
+Envoy, la vérification du jeton et OPA ajoutent environ 3~ms à la médiane. La décision d'OPA prend seulement 0,51~ms (médiane de 402 décisions, p95 de 0,78~ms). Un refus est plus rapide qu'un accès accordé, car la requête ne va pas jusqu'à l'application.
 
-Nous ne donnons pas de chiffres entre les sites. Tout ce trafic passe par le hub, le PC du site C, derrière une connexion domestique dont le débit montant est d'environ 2~Mbit/s, et tout ce que le hub envoie se partage ce débit. La mesure décrirait une connexion domestique et non notre architecture. Avec les trois PC sur un même réseau local, ce goulot disparaîtrait et la mesure aurait un sens.
+Nous ne donnons pas de chiffres entre les sites. Tout ce trafic passe par le hub, dans une maison où la vitesse d'envoi est d'environ 2~Mbit/s. La mesure donnerait la vitesse de cette connexion, et non celle de notre architecture. Avec les trois PC sur un même réseau local, elle aurait un sens.
 
-\subsection{Menaces STRIDE et pannes}\label{s:menaces}
+\subsection{Les menaces et les pannes}\label{s:menaces}
 
-Nous avons parcouru les six familles de menaces de STRIDE~\cite{stride}. Le tableau~\ref{t:stride} donne un exemple et une protection pour chacune. Le déni de service est la moins bien couverte : le blocage des comptes n'arrête que les essais de mots de passe.
+Nous avons étudié les six familles de menaces de la méthode STRIDE~\cite{stride}. Le tableau~\ref{t:stride} donne un exemple et une protection pour chacune. Le déni de service est la moins bien couverte : le blocage des comptes arrête seulement les essais de mots de passe.
 
 \begin{tbl}{Menaces étudiées et protections}{t:stride}
 \begin{tabularx}{\linewidth}{P{3.5cm}P{4.4cm}L}\toprule
@@ -742,7 +865,7 @@ Déni de service & Essais répétés de mots de passe & Blocage temporaire du co
 Élévation de privilèges & Un étudiant vise la finance & Rôle, propriétaire, zone et refus par défaut\\\bottomrule
 \end{tabularx}\end{tbl}
 
-Les pannes du tableau~\ref{t:pannes} coupent l'accès sans l'ouvrir, avec une réserve pour le collecteur : tant qu'il est arrêté, une nouvelle révocation n'arrive pas jusqu'à OPA, et les cours restent ouverts au terminal concerné.
+Le tableau~\ref{t:pannes} montre qu'une panne ferme l'accès au lieu de l'ouvrir. Il y a une exception, le collecteur : quand il est arrêté, une nouvelle révocation n'arrive pas à OPA, et les cours restent ouverts pour ce PC.
 
 \begin{tbl}{Effet de la panne de chaque composant}{t:pannes}
 \begin{tabularx}{\linewidth}{P{3cm}L}\toprule
@@ -754,16 +877,81 @@ Tunnel IPsec & Le site est coupé, sans passage en clair\\
 PC du hub & Les sites ne communiquent plus\\\bottomrule
 \end{tabularx}\end{tbl}
 
-\subsection{Le terminal reste juge de son état}\label{s:limites}
+\subsection{Les limites}\label{s:limites}
 
-Plusieurs limites tiennent à la taille de la maquette. Keycloak, OPA, Envoy et le hub n'existent qu'en un exemplaire, et faute d'une quatrième machine, le hub est aussi le PC du personnel du site C. Des copies de Keycloak et d'OPA réduiraient l'effet des pannes du tableau~\ref{t:pannes}. La page 403 affiche la raison du refus, ce qui aide la démonstration, mais un vrai site en dirait moins à un attaquant.
+Notre projet est une maquette. Le tableau~\ref{t:limites} donne ses limites, et ce que nous ferions avec plus de temps.
 
-Notre image Cisco ne prend pas en charge l'inspection ARP. Un PC peut donc encore se faire passer pour le routeur auprès de ses voisins de VLAN ; HTTPS garde alors illisible le trafic des applications.
+\begin{tbl}{Limites et améliorations possibles}{t:limites}
+\begin{tabularx}{\linewidth}{P{3.4cm}LP{4.4cm}}\toprule
+Sujet & Limite & Amélioration\\\midrule
+Disponibilité & Un seul Keycloak, un seul OPA, un seul Envoy et un seul hub, qui est aussi le PC du personnel du site C & Plusieurs copies de Keycloak et d'OPA, et une machine réservée au hub\\
+Page 403 & Elle affiche la raison du refus : pratique pour la démonstration, mais utile aussi à un attaquant & Donner la raison seulement dans les journaux\\
+\emph{Switch} & Notre image Cisco n'a pas l'inspection ARP : un PC peut se faire passer pour le routeur dans son VLAN. HTTPS protège quand même le contenu & Un modèle qui a cette fonction\\
+TACACS+ au site C & Les lignes sont prêtes, mais pas encore chargées sur le \emph{switch} & Les charger et refaire les essais de la section~\ref{s:secours}\\
+Clés IPsec & Des clés partagées & Des certificats\\
+Protocole TACACS+ & Il cache ses échanges avec une méthode ancienne, basée sur MD5~\cite{tacacs}. Entre les sites, IPsec le protège & La version sur TLS~1.3, maintenant normalisée~\cite{tacacstls}\\
+Compte fermé & L'accès peut durer encore 3 minutes (section~\ref{s:desactive}). Pour un PC révoqué, c'est environ 2 secondes & Un jeton plus court\\\bottomrule
+\end{tabularx}\end{tbl}
 
-D'autres concernent les secrets et leur durée de vie. Les tunnels IPsec utilisent des clés partagées, là où des certificats seraient préférables. TACACS+ masque ses échanges avec un procédé ancien, basé sur MD5~\cite{tacacs} ; entre les sites, IPsec le protège, et une version sur TLS~1.3 est désormais normalisée~\cite{tacacstls}. La révocation d'un compte peut attendre 3 minutes, le temps qu'expire son jeton (section~\ref{s:desactive}), alors que celle d'un terminal prend environ 2 secondes.
+\textbf{La faiblesse principale} est dans la dernière ligne du tableau~\ref{t:confiance}. Le nom, la date et le propriétaire du PC viennent de sources que le PC ne contrôle pas. Mais les quatre informations de santé viennent de lui. Un attaquant qui est administrateur du PC peut donc envoyer un faux rapport, et OPA va le croire. Une puce TPM et l'attestation à distance pourraient résoudre ce problème. Sans elles, notre système trouve un PC mal entretenu, mais pas un PC contrôlé par un attaquant.
 
-La faiblesse principale se trouve dans la dernière ligne du tableau~\ref{t:confiance}. Le nom, la date et le propriétaire viennent de sources que le terminal ne contrôle pas, mais les quatre faits de santé viennent de lui. Un attaquant administrateur du PC peut donc envoyer un faux rapport, et OPA l'acceptera. Une puce TPM et l'attestation à distance répondraient à ce problème ; sans elles, la posture détecte un poste mal entretenu, pas un poste dont l'attaquant a pris le contrôle.
+\section{Conclusion}\label{s:conclusion}
+
+Nous voulions un campus où être « à l'intérieur » ne donne aucun droit. Notre maquette le fait sur trois sites, dans trois maisons : chaque requête est vérifiée, chaque refus a une raison, et chaque décision laisse une trace. Toutes les demandes du cahier des charges ont une réponse, et 15 scénarios sur 22 ont été joués sur les vraies machines.
+
+Ce projet nous a appris trois choses :
+\begin{enumerate}
+\item \textbf{Un refus ne prouve rien tout seul.} Un service en panne refuse aussi. Il faut toujours lire la raison dans le journal.
+\item \textbf{La même règle ne marche pas partout.} Avec le même serveur TACACS+, \code{noc01} était bien limité sur le \emph{switch}, mais administrateur sur le routeur. Il faut tester chaque équipement.
+\item \textbf{Le labo ne suffit pas.} Plusieurs erreurs sont apparues seulement sur les vraies machines, ou quand nous avons relié les trois sites.
+\end{enumerate}
+
+Pour continuer, la première étape serait de mieux vérifier la santé des PC, avec une puce TPM. La deuxième serait d'avoir plusieurs copies des serveurs importants, pour qu'une panne ne bloque pas tout le campus.
 
 \FloatBarrier
 \input{bib}
+
+\clearpage
+\appendix
+\section{Glossaire}\label{s:glossaire}
+
+Le tableau~\ref{t:glossaire} explique les mots les plus utilisés.
+
+\begin{tbl}{Les mots techniques du rapport}{t:glossaire}
+\begin{tabularx}{\linewidth}{P{3.6cm}L}\toprule
+Mot & Explication simple\\\midrule
+403 & Réponse d'un site web : « accès refusé ». 200 veut dire « d'accord »\\
+AAA & Vérifier qui se connecte, ce qu'il peut faire, et noter ce qu'il a fait\\
+Certificat & Carte d'identité numérique, signée par une autorité\\
+DMZ & Zone séparée pour les services ouverts au public\\
+IPsec, ESP, IKE & Tunnel chiffré entre deux routeurs. ESP transporte les données, IKE échange les clés\\
+Jeton (JWT) & Petit fichier signé par Keycloak, qui dit qui est l'utilisateur\\
+OIDC & Méthode standard pour se connecter à un site avec un compte central\\
+Posture & État de santé d'un PC : pare-feu, chiffrement, mises à jour\\
+Rego & Langage des règles d'OPA\\
+Révoquer & Bloquer un PC ou un certificat avant sa date de fin\\
+TLS mutuel & Connexion chiffrée où les deux côtés montrent leur certificat\\
+VLAN & Réseau séparé sur le même \emph{switch}\\
+VTI & Interface du routeur qui représente un tunnel IPsec\\
+Zone & Groupe de réseaux avec les mêmes règles de pare-feu\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\FloatBarrier
+\section{Où trouver chaque partie dans le dépôt}\label{s:depot}
+
+Le tableau~\ref{t:depot} donne le contenu de chaque dossier.
+
+\begin{tbl}{Dossiers du dépôt Git}{t:depot}
+\begin{tabularx}{\linewidth}{P{3.6cm}L}\toprule
+Dossier & Contenu\\\midrule
+\code{contracts/} & Plan d'adressage et table des droits\\
+\code{zt-core/} & Keycloak, Envoy, TACACS+, DNS et serveur de temps\\
+\code{policies/opa/} & Règles d'accès et leurs tests\\
+\code{posture/}, \code{pki/} & Agent, collecteur et certificats\\
+\code{apps/}, \code{monitoring/} & Les cinq applications et le serveur de journaux\\
+\code{sites/}, \code{underlay/} & Routeurs et \emph{switchs} des trois sites, passerelles WireGuard\\
+\code{tests/evidence/} & Captures et résultats des scénarios\\\bottomrule
+\end{tabularx}\end{tbl}
+
+\FloatBarrier
 \end{document}
