@@ -3,12 +3,29 @@
 \usepackage[english]{babel}
 \newcommand{\tr}[2]{#2}
 \input{figures}
-\title{A Zero Trust architecture for a university campus\\[4pt]\large Design, implementation and validation}
-\author{Saif Benzina \and Ayoub Zneid \and Baha Hmida}
-\date{December 2026}
 \begin{document}
-\maketitle
-\tableofcontents
+\couverture{Zero Trust Architecture\\for a university campus}{Design, build and tests on three sites}%
+{Saif Benzina\\[3pt]Ayoub Zneid\\[3pt]Baha Hmida}{December 2026}{Project report}
+
+\section*{Summary}
+\addcontentsline{toc}{section}{Summary}
+
+In a classic network, a user who is ``inside'' is considered safe. Our project does the opposite: \textbf{nobody is trusted in advance}. On every click, the system checks who the user is, which PC they use, where they come from and at what time.
+
+We built a campus of three sites, in the homes of the three members of the group, linked by encrypted tunnels. Keycloak manages the accounts, Envoy is the only door, OPA decides, and an agent checks the health of the PCs. VyOS routers separate the groups, and TACACS+ controls the network administrators.
+
+We then tried to break what we had built. The main results are:
+
+\begin{itemize}
+\item \textbf{22 test scenarios}: 15 played on the real machines, 6 in the lab and 1 on the rules alone.
+\item \textbf{A revoked PC} loses its access in 1.4 seconds, even in the middle of a session.
+\item \textbf{A closed account} loses its access in 3 minutes at most.
+\item \textbf{The control costs about 3 ms} per request.
+\item \textbf{The main limit}: an attacker who is administrator of the PC can lie about its health.
+\end{itemize}
+
+\clearpage
+\sommaire
 \clearpage
 
 \section{A campus where the network grants no rights}\label{s:intro}
@@ -17,6 +34,9 @@
 A faculty wants to modernise a network shared by students, teachers, guests, administrative staff and administrators. Its applications are not all worth the same: an online course is far less sensitive than a student record or the accounts. Yet a conventional network mostly protects its entrance, then treats every machine inside as safe. One stolen password, or one infected PC plugged in somewhere, is then enough to move from machine to machine.
 
 The Zero Trust model removes that privilege. Each request is checked against the user's identity and role, the state of the device, and the conditions of the connection (place, time, strength of the login). We deployed this architecture on three simulated sites, then tried to prove that it refuses what it should refuse. The vocabulary comes from NIST SP 800-207~\cite{nist}, and Table~\ref{t:nist} shows which tool plays each part.
+
+\begin{figure}[htbp]\centering\resizebox{\linewidth}{!}{\figtrajet}
+\caption{The path of a request, from the click to the answer}\label{f:trajet}\end{figure}
 
 \begin{tbl}{NIST model components and project tools}{t:nist}
 \begin{tabularx}{\linewidth}{P{4.6cm}P{3.6cm}L}\toprule
@@ -69,7 +89,19 @@ Tests and validation scenarios & 22 scenarios & \ref{s:tests}\\
 Performance and security analysis & Cost of the access control, threats, failures and limits & \ref{s:cout}\\\bottomrule
 \end{tabularx}\end{tbl}
 
-The project lives in a private Git repository. Addresses and access rights are written once, in \code{addressing-plan.yml} and \code{access-matrix.yml}, and the OPA rules read those files directly, so there is no second copy to keep up to date. Every change went through a pull request containing the proof of its test, then through automated tests whose results are in Section~\ref{s:auto}.
+\subsection{Our method and who did what}\label{s:equipe}
+
+The project lives in a Git repository. Addresses and access rights are written once, in \code{addressing-plan.yml} and \code{access-matrix.yml}, and the OPA rules read those files directly, so there is no second copy to keep up to date. Every change went through a pull request containing the proof of its test, then through automated tests whose results are in Section~\ref{s:auto}.
+
+Each member was responsible for one site and a few components (Table~\ref{t:equipe}). The tests between the sites were done together.
+
+\begin{tbl}{Main part of each member}{t:equipe}
+\begin{tabularx}{\linewidth}{P{2.8cm}P{1.4cm}L}\toprule
+Member & Site & Components\\\midrule
+Baha Hmida & A & Keycloak, Envoy, the five applications, DNS, log server, TACACS+ server installation\\
+Ayoub Zneid & B & IPsec tunnels, public portal, protections of switch B, TACACS+ on the devices\\
+Saif Benzina & C & OPA rules, certificates, posture agent and collector, WireGuard hub, time server\\\bottomrule
+\end{tabularx}\end{tbl}
 
 \section{VyOS segmentation and IPsec tunnels}\label{s:reseau}
 
@@ -184,7 +216,7 @@ VLAN hardening & Slipping into another VLAN through the trunk & Setting read bac
 \begin{figure}[htbp]\centering\includegraphics[width=\linewidth]{img/dhcp-snooping.png}
 \caption{The site C switch drops the fake DHCP offer}\label{f:dhcp}\end{figure}
 
-The site A switch, also a Cisco image, received the same protections on the same day, set for two machines per port: the server and VyOS-A. It is the only one managed over SSH, so it has one more protection, \code{login block-for}. Table~\ref{t:switcha} gives the trial made for each.
+The site A switch, also a Cisco image, received the same protections on the same day, set for two machines per port: the server and VyOS-A. It is managed over SSH, so it has one more protection, \code{login block-for}. Table~\ref{t:switcha} gives the trial made for each.
 
 \begin{tbl}{Trials against the site A switch, 27 December 2026}{t:switcha}
 \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{.2\linewidth}LL}\toprule
@@ -211,6 +243,19 @@ The last row is 0 from the start, because the student's port does not belong to 
 
 \begin{figure}[htbp]\centering\includegraphics[width=.8\linewidth]{img/switch-site-b.png}
 \caption{Attacks against the site B switch, and packets dropped}\label{f:switchb}\end{figure}
+
+\subsection{The same names and the same time everywhere}\label{s:dnsntp}
+
+Two small services of site A help all the others (Table~\ref{t:services}).
+
+\begin{tbl}{Shared services of the campus}{t:services}
+\begin{tabularx}{\linewidth}{P{2.2cm}P{3.3cm}L}\toprule
+Service & Address & Role\\\midrule
+DNS & \code{10.1.60.53} (dnsmasq) & Gives the address of the \code{campus.internal} names. It refuses every other name\\
+Time (NTP) & \code{10.1.60.123} (chrony) & Gives the same time to the servers, the routers and the PCs\\\bottomrule
+\end{tabularx}\end{tbl}
+
+The DNS sends the five applications and the login page to a single address, Envoy's. Time matters for security: a token is valid for 3 minutes and a health report for 5 minutes. With a wrong clock, the system could refuse a good token or accept an old report. Guests can reach neither service.
 
 \section{Accounts and second factor in Keycloak}\label{s:keycloak}
 
@@ -692,20 +737,21 @@ Scenario 10 checks that Envoy cannot be avoided. From the student PC at site B, 
 \begin{figure}[htbp]\centering\includegraphics[width=.88\linewidth]{img/envoy.png}
 \caption{Login page through Envoy, then failed direct access}\label{f:envoy}\end{figure}
 
-\subsection{Four errors exposed by the tests}\label{s:erreurs}
+\subsection{Five errors exposed by the tests}\label{s:erreurs}
 
-Table~\ref{t:erreurs} gathers the faults found while testing. The second was in our own test and not in the network, which taught us to look for the cause before touching the configuration. The third had slipped past the unit tests and only appeared on a real system.
+Table~\ref{t:erreurs} gathers the faults found while testing. The third was in our own test and not in the network, which taught us to look for the cause before touching the configuration. The fourth had slipped past the unit tests and only appeared on a real system.
 
 \begin{tbl}{Errors found and fixes}{t:erreurs}
 \begin{tabularx}{\linewidth}{P{5cm}LP{4.2cm}}\toprule
 Error & How it was found & Fix\\\midrule
 \code{noc01} could read secrets with \code{show derived-config} & Trying commands close to the forbidden ones & Command refused\\
+\code{noc01} became an administrator on VyOS & Trial on an isolated copy of the router & Level 1 on the routers\\
 A 300 kB page stopped at 65 kB & Three complete downloads with another tool & Test corrected, then 31 checks out of 31\\
 The agent reported the firewall as off while it was running & Trial on a real system & Fixed account instead of a temporary one\\
 Site C could not reach site A despite the tunnel & Reading the firewall log & Rules of the last step reloaded\\\bottomrule
 \end{tabularx}\end{tbl}
 
-In the last two cases the error closed access instead of opening it, as expected from a default denial. The first is more serious, because it exposed secrets.
+In the last two cases the error closed access instead of opening it, as expected from a default denial. The first two are more serious, because they gave too many rights.
 
 \section{Cost and limits of the prototype}\label{s:cout}
 \subsection{Envoy and OPA add about 3 ms}\label{s:perf}
@@ -760,6 +806,21 @@ Our Cisco image does not support ARP inspection. A PC can therefore still pose a
 Others concern secrets and how long they last. The IPsec tunnels use shared keys, where certificates would be preferable. TACACS+ hides its exchanges with an old method based on MD5~\cite{tacacs}; between sites IPsec protects it, and a version over TLS~1.3 is now standardised~\cite{tacacstls}. Revoking an account can take up to 3 minutes, until its token expires (Section~\ref{s:desactive}), whereas revoking a device takes about 2 seconds.
 
 The main weakness is in the last row of Table~\ref{t:confiance}. The name, date and owner come from sources the device does not control, but the four health facts come from the device itself. An attacker with administrator rights on the PC can therefore send a false report, and OPA will accept it. A TPM chip and remote attestation would address this; without them, posture detects a badly maintained machine, not one that an attacker controls.
+
+The Cisco switch of site C has its TACACS+ lines ready, but they are not loaded yet.
+
+\section{Conclusion}\label{s:conclusion}
+
+We wanted a campus where being ``inside'' gives no right. Our prototype does this on three sites, in three homes: every request is checked, every denial has a reason, and every decision leaves a trace. Every request of the brief has an answer, and 15 scenarios out of 22 were played on the real machines.
+
+This project taught us three things:
+\begin{enumerate}
+\item \textbf{A denial proves nothing by itself.} A broken service also refuses. You must read the reason in the log.
+\item \textbf{The same rule does not work everywhere.} With the same TACACS+ server, \code{noc01} was limited on the switch but administrator on the router. Each device must be tested.
+\item \textbf{The lab is not enough.} Several errors appeared only on the real machines, or when we linked the three sites.
+\end{enumerate}
+
+To go further, the first step would be a better check of the health of the PCs, with a TPM chip. The second would be several copies of the important servers, so that one failure does not block the whole campus.
 
 \FloatBarrier
 \input{bib}

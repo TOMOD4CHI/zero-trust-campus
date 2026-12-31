@@ -5,6 +5,8 @@
 \usepackage[a4paper,margin=2.5cm]{geometry}
 \usepackage{graphicx,booktabs,tabularx,array,caption,tikz,placeins,url}
 \usetikzlibrary{arrows.meta,positioning,fit,babel}
+\usepackage{xcolor,titlesec,fancyhdr,enumitem}
+\usepackage[most]{tcolorbox}\usepackage{needspace,etoolbox}
 \usepackage[hidelinks]{hyperref}
 \captionsetup{font=small,skip=6pt}
 \setcounter{secnumdepth}{2}\setcounter{tocdepth}{2}
@@ -18,3 +20,32 @@
 \renewcommand{\textfraction}{.08}\renewcommand{\floatpagefraction}{.75}
 \DeclareCaptionType[within=none,placement=htbp]{excerpt}[Listing]
 \makeatletter\def\verbatim@font{\ttfamily\footnotesize}\makeatother
+
+% Colours and layout
+\definecolor{nuit}{HTML}{1F3A5F}\definecolor{canal}{HTML}{2E7D8C}\definecolor{fond}{HTML}{EEF4F7}\definecolor{gris}{HTML}{F5F6F8}
+\titleformat{\section}{\Large\bfseries\color{nuit}}{\thesection}{.7em}{}[{\color{canal}\titlerule[1pt]}]
+\titleformat{\subsection}{\large\bfseries\color{nuit}}{\thesubsection}{.6em}{}
+\pretocmd{\section}{\needspace{11\baselineskip}}{}{}
+\pretocmd{\subsection}{\needspace{4\baselineskip}}{}{}
+\captionsetup{labelfont={bf,color=nuit}}
+\setlist{itemsep=2pt,topsep=4pt,parsep=0pt}
+\setlength{\headheight}{15pt}
+\pagestyle{fancy}\fancyhf{}
+\renewcommand{\headrulewidth}{.3pt}\renewcommand{\sectionmark}[1]{\markboth{#1}{}}
+\fancyhead[L]{\small\color{nuit}\nouppercase{\leftmark}}\fancyhead[R]{\small\color{nuit}Zero Trust Campus}
+\fancyfoot[C]{\small\thepage}
+\tcolorboxenvironment{verbatim}{colback=gris,colframe=gris,boxrule=0pt,arc=2pt,left=6pt,right=4pt,top=-2pt,bottom=-2pt,borderline west={2pt}{0pt}{canal}}
+\newcommand{\brefname}{In short}
+\newtcolorbox{bref}{colback=fond,colframe=canal,boxrule=0pt,leftrule=3pt,arc=0pt,left=8pt,right=8pt,top=5pt,bottom=5pt,before upper={\textbf{\color{nuit}\brefname}\quad},before skip=8pt,after skip=10pt}
+% \couverture{title}{subtitle}{names}{date}{kind}
+\newcommand{\couverture}[5]{\begin{titlepage}\thispagestyle{empty}\begin{tikzpicture}[remember picture,overlay]
+\fill[nuit] (current page.north west) rectangle ([yshift=-10.5cm]current page.north east);
+\fill[canal] ([yshift=-10.5cm]current page.north west) rectangle ([yshift=-10.75cm]current page.north east);
+\node[anchor=west,text=white,align=left,font=\Huge\bfseries] at ([xshift=2.5cm,yshift=-6.2cm]current page.north west) {#1};
+\node[anchor=west,text=white,align=left,font=\large] at ([xshift=2.6cm,yshift=-8.8cm]current page.north west) {#2};
+\node[anchor=west,text=white,font=\large] at ([xshift=2.6cm,yshift=-3.2cm]current page.north west) {#5};
+\node[anchor=north west,align=left,font=\Large] at ([xshift=2.5cm,yshift=-19.2cm]current page.north west) {#3};
+\node[anchor=south west,font=\large,text=nuit] at ([xshift=2.6cm,yshift=2.5cm]current page.south west) {#4};
+\node[anchor=north] at ([yshift=-12.2cm]current page.north) {\figcover};
+\end{tikzpicture}\end{titlepage}}
+\newcommand{\sommaire}{{\small\linespread{.9}\selectfont\tableofcontents}}
