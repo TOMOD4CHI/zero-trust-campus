@@ -1,0 +1,20 @@
+31 December 2026, 00:26 UTC. Site B switch, real TACACS+ server
+itadm01, SSH to the switch with its TACACS+ password:
+   Site B switch. Every command is checked and recorded.
+   sw-b# sw-b, Linux bridge, kernel 6.7.5-eveng-6-ksm+
+   sw-b# sw-b(config)# sw-b#
+
+noc01, SSH to the switch with its TACACS+ password:
+   Site B switch. Every command is checked and recorded.
+   sw-b# sw-b, Linux bridge, kernel 6.7.5-eveng-6-ksm+
+   sw-b# Command authorization failed.
+   sw-b#
+
+
+Log of the switch:
+Dec 31 00:26:13 eve-ng sw-cli[21667]: itadm01 from 10.2.15.20: login: permit (tacacs)
+Dec 31 00:26:13 eve-ng sw-cli[21667]: itadm01 from 10.2.15.20: show version: permit (tacacs)
+Dec 31 00:26:14 eve-ng sw-cli[21667]: itadm01 from 10.2.15.20: configure terminal: permit (tacacs)
+Dec 31 00:26:15 eve-ng sw-cli[21679]: noc01 from 10.2.15.20: login: permit (tacacs)
+Dec 31 00:26:16 eve-ng sw-cli[21679]: noc01 from 10.2.15.20: show version: permit (tacacs)
+Dec 31 00:26:16 eve-ng sw-cli[21679]: noc01 from 10.2.15.20: configure terminal: deny (tacacs)

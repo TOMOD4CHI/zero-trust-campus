@@ -31,4 +31,4 @@ ip dhcp snooping
 
 end
 
-! No login block-for: this switch has no address and no SSH, so nobody can guess a password from the network.
+! No login block-for here: it comes with SSH, in sw-c.aaa.example.

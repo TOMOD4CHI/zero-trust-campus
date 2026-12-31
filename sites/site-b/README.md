@@ -14,9 +14,11 @@
 | `vyos-b.stage2.example` | Router: IPsec tunnels, to load after stage 1 with the real keys |
 | `vyos-b.stage3.txt` | Router: what Site B may reach, to load after stage 2 |
 | `vyos-b.stage4.txt` | Router: the campus time server, to load after stage 3 |
-| `vyos-b.stage5.example` | Router: TACACS+ logins. Loaded on 30 December, tested with the real server on 31 December |
+| `vyos-b.stage5.example` | Router: TACACS+ logins. Loaded and tested with the real server |
 | `portal/` | Public portal in the DMZ: the page and the nginx config |
 | `sw-b.txt` | Cisco IOL L2 switch. **Not tested yet** |
+| `switch-aaa/` | Administrator logins of this bridge: TACACS+, local backup, block after 3 failures. See [switch security](../../docs/switch-security.md#administrator-logins) |
+| `sw-b.aaa.example` | The same logins with TACACS+ and a local backup, for the day a Cisco switch replaces the bridge |
 | `Site-B.unl` | EVE-NG lab: the router and three PCs |
 | `sw-b-bridge.sh` | Makes the lab's `sw-b` network act as the VLAN switch, until we have the IOL image. It also plugs in the real PCs and the portal server |
 | `sw-b-security.sh` | Switch protections for this bridge. See [switch security](../../docs/switch-security.md) |
@@ -34,14 +36,30 @@ Then load `vyos-b.stage2.example`, with the real keys inside. After it, load `vy
 
 **TACACS+ on VyOS, tested on 30 December 2026** on an isolated copy of VyOS-B, with the repo's server and a test key. VyOS reads the privilege level at login and never asks the server about each command:
 
-| `noc01` on VyOS | Level 15, the server before 30 December | Level 1 on the routers, the server now |
+| `noc01` on VyOS | Level 15, the server today | Level 1 on the routers |
 |---|---|---|
 | `show version` | yes | yes |
 | Reads the keys in `config.boot` | **yes** | no |
 | Changes the config | **yes** | no |
 | `sudo` | **yes** | no |
 
-`itadm01` keeps every right in both cases, and the local account still works with the server stopped ([screenshot](../../tests/evidence/f5-tacacs/1-noc01-on-vyos.png)). **Stage 5 is loaded on the real VyOS-B** with the real key ([screenshot](../../tests/evidence/f5-tacacs/2-vyos-b-stage5.png)), and the local account still logs in while the server is out of reach. **The login through the real server works since 31 December**, through the A-B tunnel: `itadm01` enters `configure` ([screenshot](../../tests/evidence/f5-tacacs/3-itadm01-real-server.png)), `noc01` is refused ([screenshot](../../tests/evidence/f5-tacacs/4-noc01-real-server.png)). The server now gives `noc01` level 1 on the routers: see `ROUTEURS` in [the installer](../../zt-core/tacacs/installer-tacacs.sh).
+`itadm01` keeps every right in both cases, and the local account still works with the server stopped ([screenshot](../../tests/evidence/f5-tacacs/1-noc01-on-vyos.png)). **Stage 5 is loaded on the real VyOS-B** with the real key ([screenshot](../../tests/evidence/f5-tacacs/2-vyos-b-stage5.png)), and the local account still logs in while the server is out of reach. **Tested on 31 December with the real server**, corrected by Baha: `itadm01` enters `configure` ([screenshot](../../tests/evidence/f5-tacacs/3-itadm01-real-server.png)), `noc01` is refused ([screenshot](../../tests/evidence/f5-tacacs/4-noc01-real-server.png)). The correction, in `tac_plus-ng.cfg`:
+
+1. Remove `10.255.0.2/32` and `10.255.0.6/32` from `device reseau`: an address may appear only once.
+2. Add a device with the same key and only the routers:
+
+   ```
+   device routeurs {
+       address = 10.1.60.1/32, 10.2.10.1/32, 10.3.10.1/32, 10.255.0.2/32, 10.255.0.6/32
+       key = "..."
+   }
+   ```
+
+3. In `profile noc`, replace the first line with:
+
+   ```
+   if (cmd == "") { if (device == routeurs) set priv-lvl = 1 else set priv-lvl = 15 permit }
+   ```
 
 **Real machines**, each in its own VirtualBox VM on Ubuntu 24.04, with one card on an internal network:
 
