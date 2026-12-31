@@ -18,8 +18,8 @@ We use no DHCP: addresses are typed by hand. So DHCP snooping only blocks false 
 | Switch | Cisco, in EVE-NG | Linux bridge | Cisco, in EVE-NG |
 | File | `sites/site-a/sw-a.security.txt` | `sites/site-b/sw-b-security.sh` | `sites/site-c/sw-c.security.txt` |
 | Tested | **Yes, on 27 December**, on the real switch ([screenshots](../tests/evidence/switch-site-a/)) | **Yes, on 30 December**, on the real EVE-NG VM ([screenshot](../tests/evidence/switch-site-b/)) | **Yes, on 27 December**, on the real switch |
-| `login block-for` | Yes | No SSH on this switch | In `sw-c.aaa.example`, not loaded yet |
-| TACACS+ logins, local backup | Yes, in `switch.cfg.example` | Ready in `sw-b.aaa.example`: the bridge itself has no AAA | Ready in `sw-c.aaa.example`, **not loaded yet** |
+| `login block-for` | Yes | Yes, per account | In `sw-c.aaa.example`, not loaded yet |
+| TACACS+ logins, local backup | Yes, in `switch.cfg.example` | **Yes, on 31 December**, in `switch-aaa/` | Ready in `sw-c.aaa.example`, **not loaded yet** |
 
 **Our Cisco image may not support everything.** It has no ARP inspection. Port security, VLAN hardening and DHCP snooping work on it: tested at Site C. A command can also be accepted and do nothing. A protection counts as done only when its attack fails.
 
@@ -59,6 +59,29 @@ Over SSH, a switch asks the TACACS+ server first. `local` comes second: the acco
 | Site C | `10.3.10.2` | the same, through IPsec |
 
 Site B's path was tested on 31 December, from `10.2.10.2` to the real server ([output](../tests/evidence/f5-switch-aaa/site-b-path.txt)): the server knows this address and our key. The Cisco lines were not run at Site B, which has no Cisco image.
+
+### Site B, the Linux bridge
+
+`sites/site-b/switch-aaa/setup.sh` gives the bridge an SSH login at `10.2.10.2`, in its own network, with its own settings: the logins of the EVE-NG VM don't change. Behind it, `sw-cli` offers a few Cisco-like commands and asks the server before each one.
+
+1. Copy the folder to the EVE-NG VM, after `sw-b-bridge.sh`.
+2. Put the TACACS+ key in `/etc/sw-b/tacacs.key`, then run `bash setup.sh on`, at each start of the lab.
+3. The first time, run `passwd secours`.
+4. Test: `SECOURS='...' bash test-aaa.sh full`.
+
+Results on 31 December ([output](../tests/evidence/f5-switch-aaa/site-b-switch.txt), [screenshot](../tests/evidence/f5-switch-aaa/site-b-switch.png)):
+
+| Test | Result |
+|---|---|
+| `itadm01`: `configure terminal` | Allowed by the server |
+| `noc01`: `show vlan brief`, then `configure terminal` | Allowed, then refused |
+| `secours`, server on | Refused |
+| `secours`, server cut | Allowed |
+| `secours`, right password after three wrong ones | Refused, then allowed 2 minutes later |
+
+The block is per account, not for the whole switch as on Cisco. Only VLAN 15 can reach this SSH, so only an IT admin PC could block an account on purpose. The console of the VM is the last resort. Port changes are lost at the next start, when `sw-b-bridge.sh` sets the ports again.
+
+### Site C, and any Cisco switch
 
 To load a file, use the console and keep it open. The first `ssh` may need the old algorithms of this image: `-oKexAlgorithms=+diffie-hellman-group14-sha1,diffie-hellman-group1-sha1 -oHostKeyAlgorithms=+ssh-rsa -c aes128-cbc`. Then, from the IT admin PC (`10.2.15.10`):
 
