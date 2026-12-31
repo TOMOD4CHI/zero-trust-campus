@@ -73,8 +73,8 @@ Results on 31 December ([output](../tests/evidence/f5-switch-aaa/site-b-switch.t
 
 | Test | Result |
 |---|---|
-| `itadm01`: `configure terminal` | Allowed by the server |
-| `noc01`: `show vlan brief`, then `configure terminal` | Allowed, then refused |
+| SSH as `itadm01` with its real password, then `configure terminal` | Allowed ([screenshot](../tests/evidence/f5-switch-aaa/site-b-real-logins.png)) |
+| SSH as `noc01` with its real password: `show version`, then `configure terminal` | Allowed, then refused |
 | `secours`, server on | Refused |
 | `secours`, server cut | Allowed |
 | `secours`, right password after three wrong ones | Refused, then allowed 2 minutes later |
